@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Sunyani Grid Hotspot Predictor — ML Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --bg:#0d1117;--panel:#161b22;--panel2:#1c2333;--border:#30363d;
+  --accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d29922;
+  --yellow:#e3b341;--purple:#bc8cff;--text:#e6edf3;--muted:#8b949e;
+  --success:#238636;--danger:#da3633;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;}
+/* NAV */
+nav{background:var(--panel);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;gap:0;position:sticky;top:0;z-index:100;}
+.nav-brand{font-size:15px;font-weight:700;color:var(--accent);padding:14px 0;margin-right:32px;white-space:nowrap;}
+.nav-brand span{color:var(--text);}
+.nav-tabs{display:flex;gap:0;flex:1;overflow-x:auto;}
+.nav-tab{padding:14px 18px;cursor:pointer;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;background:none;border-top:none;border-left:none;border-right:none;}
+.nav-tab:hover{color:var(--text);}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.nav-status{font-size:11px;color:var(--green);padding:4px 10px;border:1px solid var(--green);border-radius:12px;margin-left:auto;white-space:nowrap;}
+/* LAYOUT */
+.page{display:none;padding:24px;max-width:1400px;margin:0 auto;}
+.page.active{display:block;}
+/* CARDS */
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px;}
+.card-title{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:16px;}
+/* GRID */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+/* STAT CARDS */
+.stat-card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px 20px;position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.stat-card.blue::before{background:var(--accent);}
+.stat-card.green::before{background:var(--green);}
+.stat-card.red::before{background:var(--red);}
+.stat-card.orange::before{background:var(--orange);}
+.stat-card.purple::before{background:var(--purple);}
+.stat-value{font-size:28px;font-weight:700;line-height:1;}
+.stat-label{font-size:12px;color:var(--muted);margin-top:6px;}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:4px;}
+/* BADGE */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;}
+.badge-red{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.3);}
+.badge-green{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3);}
+.badge-orange{background:rgba(210,153,34,.15);color:var(--orange);border:1px solid rgba(210,153,34,.3);}
+.badge-blue{background:rgba(88,166,255,.15);color:var(--accent);border:1px solid rgba(88,166,255,.3);}
+.badge-purple{background:rgba(188,140,255,.15);color:var(--purple);border:1px solid rgba(188,140,255,.3);}
+/* MAP SVG */
+#map-container{position:relative;background:var(--panel2);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+#network-svg{width:100%;height:560px;}
+/* TOOLTIP */
+.tooltip{position:fixed;background:#1c2333;border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:12px;pointer-events:none;z-index:9999;max-width:260px;box-shadow:0 8px 32px rgba(0,0,0,.5);display:none;}
+.tooltip-title{font-weight:700;font-size:13px;margin-bottom:8px;}
+.tooltip-row{display:flex;justify-content:space-between;gap:16px;margin:3px 0;color:var(--muted);}
+.tooltip-row span:last-child{color:var(--text);font-weight:500;}
+/* CONTROLS */
+.control-group{margin-bottom:16px;}
+.control-label{font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between;}
+.slider{width:100%;height:4px;-webkit-appearance:none;appearance:none;background:var(--border);border-radius:2px;outline:none;cursor:pointer;}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--bg);}
+select,input[type=number]{background:var(--panel2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 12px;font-size:13px;width:100%;outline:none;}
+select:focus,input[type=number]:focus{border-color:var(--accent);}
+.btn{padding:10px 20px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:600;transition:all .2s;}
+.btn-primary{background:var(--accent);color:#000;}
+.btn-primary:hover{background:#79b8ff;}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-danger:hover{opacity:.85;}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text);}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent);}
+.btn-green{background:var(--green);color:#000;}
+.btn-green:hover{opacity:.85;}
+/* TABLES */
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{text-align:left;padding:10px 12px;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);}
+td{padding:10px 12px;border-bottom:1px solid rgba(48,54,61,.5);}
+tr:hover td{background:rgba(255,255,255,.02);}
+/* BAR CHART */
+.bar-row{display:flex;align-items:center;gap:10px;margin:6px 0;}
+.bar-label{font-size:11px;color:var(--muted);width:200px;flex-shrink:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.bar-track{flex:1;background:var(--border);border-radius:3px;height:8px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;transition:width .5s;}
+.bar-val{font-size:11px;color:var(--text);width:50px;text-align:right;}
+/* RISK METER */
+.risk-meter{position:relative;height:10px;border-radius:5px;background:linear-gradient(to right,var(--green),var(--yellow),var(--red));overflow:visible;}
+.risk-needle{position:absolute;top:-4px;width:4px;height:18px;background:#fff;border-radius:2px;transform:translateX(-50%);box-shadow:0 0 6px rgba(0,0,0,.5);}
+/* ALERT PANEL */
+.alert{border-radius:8px;padding:12px 14px;font-size:13px;margin-bottom:10px;display:flex;gap:10px;align-items:flex-start;}
+.alert-icon{font-size:16px;flex-shrink:0;}
+.alert-critical{background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.3);}
+.alert-warning{background:rgba(210,153,34,.1);border:1px solid rgba(210,153,34,.3);}
+.alert-info{background:rgba(88,166,255,.1);border:1px solid rgba(88,166,255,.3);}
+.alert-ok{background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);}
+/* PREDICT RESULT */
+.predict-result{display:none;}
+.result-bus-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:16px;}
+.result-bus-card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center;transition:all .2s;cursor:pointer;}
+.result-bus-card:hover{border-color:var(--accent);}
+.result-bus-card.hotspot{border-color:var(--red);background:rgba(248,81,73,.06);}
+.result-bus-card.warning{border-color:var(--orange);background:rgba(210,153,34,.06);}
+.result-bus-name{font-size:12px;font-weight:600;margin-bottom:6px;}
+.result-bus-prob{font-size:22px;font-weight:700;}
+.result-bus-kv{font-size:10px;color:var(--muted);margin-top:4px;}
+/* TIMELINE */
+.timeline-chart{height:120px;position:relative;margin-top:8px;}
+canvas{display:block;}
+/* PROGRESS RING */
+.progress-ring{display:flex;align-items:center;justify-content:center;}
+/* TABS WITHIN PAGE */
+.inner-tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;}
+.inner-tab{padding:7px 16px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;background:var(--panel2);border:1px solid var(--border);color:var(--muted);transition:all .2s;}
+.inner-tab.active,.inner-tab:hover{background:var(--accent);color:#000;border-color:var(--accent);}
+.inner-panel{display:none;}
+.inner-panel.active{display:block;}
+/* PULSE ANIMATION */
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.pulse{animation:pulse 1.5s infinite;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .3s ease;}
+/* LEGEND */
+.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;margin-bottom:16px;}
+.legend-item{display:flex;align-items:center;gap:6px;}
+.legend-dot{width:12px;height:12px;border-radius:50%;}
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--panel);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);}
+/* RESPONSIVE */
+@media(max-width:900px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}}
+.map-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 16px;background:var(--panel2);border-bottom:1px solid var(--border);}
+.map-legend-bar{padding:10px 16px;background:var(--panel2);border-top:1px solid var(--border);display:flex;gap:24px;flex-wrap:wrap;align-items:center;font-size:11px;}
+.scenario-info{font-size:11px;color:var(--muted);margin-left:auto;}
+/* REAL MAP */
+#real-map{width:100%;height:520px;border-radius:0;z-index:1;}
+.leaflet-container{background:#1a2332!important;}
+.leaflet-tile{filter:brightness(0.75) saturate(0.8) hue-rotate(180deg);}
+.leaflet-control-zoom a{background:#161b22!important;color:#e6edf3!important;border-color:#30363d!important;}
+.leaflet-control-zoom a:hover{background:#1c2333!important;}
+.bus-popup .leaflet-popup-content-wrapper{background:#1c2333;border:1px solid #30363d;border-radius:10px;color:#e6edf3;box-shadow:0 8px 32px rgba(0,0,0,.6);}
+.bus-popup .leaflet-popup-tip{background:#1c2333;}
+.bus-popup .leaflet-popup-content{margin:12px 16px;font-size:12px;line-height:1.8;}
+.map-view-tabs{display:flex;gap:8px;padding:10px 16px;background:var(--panel2);border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.map-view-tab{padding:5px 14px;border-radius:16px;font-size:11px;font-weight:600;cursor:pointer;background:var(--panel);border:1px solid var(--border);color:var(--muted);transition:all .2s;}
+.map-view-tab.active{background:var(--accent);color:#000;border-color:var(--accent);}
+#map-split{display:grid;grid-template-columns:1fr 1fr;height:520px;}
+#map-split #real-map{height:520px;border-radius:0;}
+#map-split #network-svg{height:520px;}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">⚡ <span>Sunyani Grid</span> Hotspot Predictor</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard')">📊 Dashboard</button>
+    <button class="nav-tab" onclick="showPage('map')">🗺️ Grid Map</button>
+    <button class="nav-tab" onclick="showPage('predict')">🔮 Predict</button>
+    <button class="nav-tab" onclick="showPage('load-sim')">⚡ Load Simulator</button>
+    <button class="nav-tab" onclick="showPage('pv-planner')">☀️ PV Planner</button>
+    <button class="nav-tab" onclick="showPage('analytics')">📈 Analytics</button>
+    <button class="nav-tab" onclick="showPage('alerts')">🔔 Alerts</button>
+    <button class="nav-tab" onclick="showPage('reports')">📄 Report</button>
+  </div>
+  <div class="nav-status pulse">● LIVE</div>
+</nav>
+
+<div class="tooltip" id="tooltip"></div>
+
+<!-- ============================================================ -->
+<!-- PAGE: DASHBOARD -->
+<!-- ============================================================ -->
+<div class="page active" id="page-dashboard">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+    <div>
+      <h1 style="font-size:20px;font-weight:700;">System Overview</h1>
+      <p style="font-size:13px;color:var(--muted);margin-top:4px;">Sunyani Distribution Feeder · IEEE 13-Bus · 33kV/11kV Dual Voltage</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <span class="badge badge-blue">Random Forest Model</span>
+      <span class="badge badge-green">AUC: 0.9998</span>
+      <span class="badge badge-purple">10,000 Scenarios</span>
+    </div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="grid-4" style="margin-bottom:20px;">
+    <div class="stat-card red">
+      <div class="stat-value" id="kpi-hotspot-rate">39.3%</div>
+      <div class="stat-label">Overall Hotspot Rate</div>
+      <div class="stat-sub">Across 130,000 simulation records</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-value">14.6%</div>
+      <div class="stat-label">Voltage Violations</div>
+      <div class="stat-sub">V &lt; 0.95 pu or V &gt; 1.05 pu</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-value">16.7%</div>
+      <div class="stat-label">Thermal Overloads</div>
+      <div class="stat-sub">Line loading &gt; 80%</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-value">99.3%</div>
+      <div class="stat-label">Model Accuracy</div>
+      <div class="stat-sub">F1: 0.991 · Precision: 0.997</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- MODEL PERFORMANCE -->
+    <div class="card">
+      <div class="card-title">Model Performance Comparison</div>
+      <table>
+        <thead><tr><th>Model</th><th>Accuracy</th><th>F1</th><th>AUC-ROC</th><th>Precision</th><th>Recall</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="badge badge-green">★ Random Forest</span></td>
+            <td>99.3%</td><td>99.1%</td><td><strong>0.9998</strong></td><td>99.7%</td><td>98.5%</td>
+          </tr>
+          <tr>
+            <td>Gradient Boosting</td>
+            <td>99.3%</td><td>99.1%</td><td>0.9997</td><td>99.6%</td><td>98.7%</td>
+          </tr>
+          <tr>
+            <td>Logistic Regression</td>
+            <td>86.0%</td><td>82.3%</td><td>0.927</td><td>81.7%</td><td>83.0%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- BUS RISK OVERVIEW -->
+    <div class="card">
+      <div class="card-title">Bus Risk Ranking</div>
+      <div id="bus-risk-bars"></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- FEATURE IMPORTANCE -->
+    <div class="card">
+      <div class="card-title">Top Feature Importances (Random Forest)</div>
+      <div id="feature-importance-bars"></div>
+    </div>
+
+    <!-- HOTSPOT REASONS -->
+    <div class="card">
+      <div class="card-title">Hotspot Cause Distribution</div>
+      <canvas id="cause-chart" width="400" height="220"></canvas>
+      <div style="margin-top:12px;" id="cause-legend"></div>
+    </div>
+  </div>
+
+  <!-- VOLTAGE PROFILE -->
+  <div class="card">
+    <div class="card-title">Bus Voltage Profile (Mean ± Range)</div>
+    <canvas id="voltage-profile-chart" width="1200" height="200"></canvas>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE: GRID MAP -->
+<!-- ============================================================ -->
+<div class="page" id="page-map">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
+    <div>
+      <h1 style="font-size:20px;font-weight:700;">Interactive Grid Map</h1>
+      <p style="font-size:13px;color:var(--muted);">Real Sunyani geography · IEEE 13-Bus overlay · Hover markers for details</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <span class="badge badge-blue">📍 Sunyani, Bono Region, Ghana</span>
+      <span class="badge badge-purple">7.34°N · 2.33°W</span>
+    </div>
+  </div>
+
+  <!-- MAP VIEW TOGGLE TABS -->
+  <div id="map-container" style="border-radius:12px;overflow:hidden;border:1px solid var(--border);">
+    <div class="map-view-tabs">
+      <span style="font-size:12px;color:var(--muted);font-weight:600;align-self:center;margin-right:4px;">VIEW:</span>
+      <div class="map-view-tab active" onclick="switchMapView('real')">🌍 Real Map</div>
+      <div class="map-view-tab" onclick="switchMapView('schematic')">🔌 Schematic</div>
+      <div class="map-view-tab" onclick="switchMapView('split')">⬛ Split View</div>
+      <div style="margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--muted);font-weight:600;">COLOUR BY:</span>
+        <select id="map-mode" onchange="updateRealMap();renderMap();" style="width:auto;padding:5px 10px;font-size:12px;">
+          <option value="risk">Hotspot Risk</option>
+          <option value="voltage">Voltage (pu)</option>
+          <option value="loading">Line Loading</option>
+          <option value="violations">Violations</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;">
+          <input type="checkbox" id="show-labels" checked onchange="renderMap()"> Labels
+        </label>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;">
+          <input type="checkbox" id="show-values" checked onchange="renderMap()"> Values
+        </label>
+      </div>
+    </div>
+
+    <!-- REAL MAP VIEW -->
+    <div id="real-map-view">
+      <div id="real-map"></div>
+    </div>
+
+    <!-- SCHEMATIC VIEW -->
+    <div id="schematic-map-view" style="display:none;">
+      <svg id="network-svg" viewBox="0 0 900 560" style="width:100%;height:520px;background:#0d1117;"></svg>
+    </div>
+
+    <!-- SPLIT VIEW -->
+    <div id="split-map-view" style="display:none;">
+      <div id="map-split">
+        <div id="real-map-split"></div>
+        <svg id="network-svg-split" viewBox="0 0 900 560" style="background:#0d1117;"></svg>
+      </div>
+    </div>
+
+    <div class="map-legend-bar" id="map-legend-bar">
+      <span style="color:var(--muted);font-weight:600;font-size:11px;">RISK:</span>
+      <div style="display:flex;align-items:center;gap:5px;"><div style="width:10px;height:10px;border-radius:50%;background:#3fb950;"></div><span>&lt;30% Normal</span></div>
+      <div style="display:flex;align-items:center;gap:5px;"><div style="width:10px;height:10px;border-radius:50%;background:#e3b341;"></div><span>30–50% Medium</span></div>
+      <div style="display:flex;align-items:center;gap:5px;"><div style="width:10px;height:10px;border-radius:50%;background:#d29922;"></div><span>50–70% High</span></div>
+      <div style="display:flex;align-items:center;gap:5px;"><div style="width:10px;height:10px;border-radius:50%;background:#f85149;"></div><span>≥70% Critical</span></div>
+      <div style="margin-left:auto;font-size:10px;color:var(--muted);">Tiles © OpenStreetMap contributors</div>
+    </div>
+  </div>
+
+  <!-- BUS DETAIL TABLE -->
+  <div class="card" style="margin-top:20px;">
+    <div class="card-title">Bus Details Table</div>
+    <table>
+      <thead><tr><th>Bus</th><th>Name</th><th>Level</th><th>Coordinates</th><th>Risk Prob</th><th>Hotspot Rate</th><th>Mean Voltage</th><th>Max Loading</th><th>V Violation</th><th>Thermal Viol.</th><th>Status</th></tr></thead>
+      <tbody id="bus-detail-table"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE: PREDICT -->
+<!-- ============================================================ -->
+<div class="page" id="page-predict">
+  <h1 style="font-size:20px;font-weight:700;margin-bottom:6px;">Hotspot Predictor</h1>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">Set current grid conditions to predict which buses are at risk right now.</p>
+
+  <div class="grid-2">
+    <div>
+      <div class="card">
+        <div class="card-title">⏰ Time & Weather Conditions</div>
+        <div class="control-group">
+          <div class="control-label"><span>Hour of Day</span><span id="hour-val">12:00</span></div>
+          <input type="range" class="slider" id="p-hour" min="0" max="23.9" step="0.5" value="12" oninput="updateSliderLabel('p-hour','hour-val',v=>formatHour(v))">
+        </div>
+        <div class="control-group">
+          <div class="control-label"><span>Season</span></div>
+          <select id="p-season">
+            <option value="dry">Dry Season (Nov–Mar) · Higher Irradiance</option>
+            <option value="wet" selected>Wet Season (Apr–Oct) · Lower Irradiance</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <div class="control-label"><span>Day Type</span></div>
+          <select id="p-daytype">
+            <option value="weekday" selected>Weekday</option>
+            <option value="weekend">Weekend</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <div class="control-label"><span>Cloud Cover</span><span id="cloud-val">50%</span></div>
+          <input type="range" class="slider" id="p-cloud" min="0.05" max="1" step="0.05" value="0.5" oninput="updateSliderLabel('p-cloud','cloud-val',v=>Math.round(v*100)+'%')">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⚡ Load Conditions</div>
+        <div class="control-group">
+          <div class="control-label"><span>System Load Factor</span><span id="lf-val">75%</span></div>
+          <input type="range" class="slider" id="p-lf" min="0.4" max="1.1" step="0.05" value="0.75" oninput="updateSliderLabel('p-lf','lf-val',v=>Math.round(v*100)+'%')">
+        </div>
+        <div class="control-group">
+          <div class="control-label"><span>Add Extra Load (MW)</span><span id="extra-val">0.0 MW</span></div>
+          <input type="range" class="slider" id="p-extra" min="0" max="3.0" step="0.1" value="0" oninput="updateSliderLabel('p-extra','extra-val',v=>v.toFixed(1)+' MW')">
+        </div>
+        <div class="control-group">
+          <div class="control-label"><span>Extra Load Bus</span></div>
+          <select id="p-extra-bus">
+            <option value="2">Bus 2 — Abesim Junction (33kV)</option>
+            <option value="3">Bus 3 — Fiapre Feeder (33kV)</option>
+            <option value="4">Bus 4 — Nkoranza Road (33kV)</option>
+            <option value="5">Bus 5 — Odumase Node (33kV)</option>
+            <option value="8">Bus 8 — Sunyani West Terminal (33kV)</option>
+            <option value="9">Bus 9 — Municipal Hospital (11kV)</option>
+            <option value="10">Bus 10 — Sunyani Market (11kV)</option>
+            <option value="11">Bus 11 — Residential A (11kV)</option>
+            <option value="12">Bus 12 — Residential B (11kV)</option>
+            <option value="13">Bus 13 — Agric Station (11kV)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-title">☀️ Solar PV Conditions</div>
+        <div class="control-group">
+          <div class="control-label"><span>PV Penetration Level</span><span id="pv-pen-val">20%</span></div>
+          <input type="range" class="slider" id="p-pvpen" min="0" max="80" step="1" value="20" oninput="updateSliderLabel('p-pvpen','pv-pen-val',v=>v+'%')">
+        </div>
+        <div class="control-group">
+          <div class="control-label"><span>Number of PV Buses</span><span id="pv-bus-val">2</span></div>
+          <input type="range" class="slider" id="p-pvbuses" min="1" max="4" step="1" value="2" oninput="updateSliderLabel('p-pvbuses','pv-bus-val',v=>v)">
+        </div>
+        <div class="control-group">
+          <div class="control-label"><span>Inverter Power Factor</span><span id="pv-pf-val">0.95</span></div>
+          <input type="range" class="slider" id="p-pvpf" min="0.92" max="1.0" step="0.01" value="0.95" oninput="updateSliderLabel('p-pvpf','pv-pf-val',v=>parseFloat(v).toFixed(2))">
+        </div>
+        <div style="margin-top:16px;padding:12px;background:var(--panel2);border-radius:8px;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">LIVE IRRADIANCE ESTIMATE</div>
+          <div id="irr-display" style="font-size:24px;font-weight:700;color:var(--yellow);">0.00 pu</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">Based on hour & cloud cover · Sunyani NASA POWER profile</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:0;">
+        <div class="card-title">Power Flow Parameters</div>
+        <div class="control-group">
+          <div class="control-label"><span>Bus Voltage (nominal)</span><span>1.00 pu</span></div>
+          <input type="range" class="slider" id="p-vnom" min="0.95" max="1.05" step="0.005" value="1.0" oninput="updateSliderLabel('p-vnom','vnom-val',v=>parseFloat(v).toFixed(3)+' pu')">
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:12px;" id="vnom-val">1.000 pu</div>
+        <button class="btn btn-primary" style="width:100%;padding:13px;" onclick="runPrediction(event)">🔮 Run Hotspot Prediction</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREDICTION RESULTS -->
+  <div class="predict-result fade-in" id="predict-results">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+        <div class="card-title" style="margin:0;">Prediction Results</div>
+        <div id="pred-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      </div>
+      <div class="result-bus-grid" id="pred-bus-cards"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Affected Area Map</div>
+        <svg id="pred-map-svg" viewBox="0 0 900 460" style="width:100%;"></svg>
+      </div>
+      <div class="card">
+        <div class="card-title">Risk Probability by Bus</div>
+        <div id="pred-risk-bars" style="margin-top:8px;"></div>
+        <div style="margin-top:16px;padding:12px;background:var(--panel2);border-radius:8px;font-size:12px;color:var(--muted);">
+          <strong style="color:var(--text);">Hotspot Criteria:</strong><br>
+          🔴 Critical risk ≥ 70% · 🟠 High risk ≥ 50% · 🟡 Medium risk ≥ 30%
+        </div>
+      </div>
+    </div>
+
+    <!-- Recommendation Panel -->
+    <div class="card" id="recommendations-panel">
+      <div class="card-title">🛠️ Operator Recommendations</div>
+      <div id="rec-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE: LOAD SIMULATOR -->
+<!-- ============================================================ -->
+<div class="page" id="page-load-sim">
+  <h1 style="font-size:20px;font-weight:700;margin-bottom:6px;">Load Growth Simulator</h1>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">Simulate connecting new loads and instantly see the cascade of stress across the grid.</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">📍 New Load Configuration</div>
+      <div class="control-group">
+        <div class="control-label">Connection Bus</div>
+        <select id="ls-bus">
+          <option value="2">Bus 2 — Abesim Junction (33kV)</option>
+          <option value="3">Bus 3 — Fiapre Feeder (33kV)</option>
+          <option value="4">Bus 4 — Nkoranza Road (33kV)</option>
+          <option value="5">Bus 5 — Odumase Node (33kV)</option>
+          <option value="8">Bus 8 — Sunyani West Terminal (33kV)</option>
+          <option value="9">Bus 9 — Municipal Hospital (11kV)</option>
+          <option value="10">Bus 10 — Sunyani Market (11kV)</option>
+          <option value="11">Bus 11 — Residential A (11kV)</option>
+          <option value="12">Bus 12 — Residential B (11kV)</option>
+          <option value="13">Bus 13 — Agric Station (11kV)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <div class="control-label">Load Type</div>
+        <select id="ls-type">
+          <option value="residential">Residential (estate)</option>
+          <option value="commercial">Commercial (market/shops)</option>
+          <option value="industrial">Light Industrial (factory)</option>
+          <option value="hospital">Hospital / Healthcare</option>
+          <option value="school">School / University</option>
+          <option value="agricultural">Agricultural Facility</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <div class="control-label"><span>Active Power (MW)</span><span id="ls-p-val">1.0 MW</span></div>
+        <input type="range" class="slider" id="ls-p" min="0.1" max="5.0" step="0.1" value="1.0" oninput="updateSliderLabel('ls-p','ls-p-val',v=>parseFloat(v).toFixed(1)+' MW')">
+      </div>
+      <div class="control-group">
+        <div class="control-label"><span>Power Factor</span><span id="ls-pf-val">0.85</span></div>
+        <input type="range" class="slider" id="ls-pf" min="0.70" max="1.00" step="0.01" value="0.85" oninput="updateSliderLabel('ls-pf','ls-pf-val',v=>parseFloat(v).toFixed(2))">
+      </div>
+      <div class="control-group">
+        <div class="control-label"><span>Growth Rate (%/year)</span><span id="ls-gr-val">5%/yr</span></div>
+        <input type="range" class="slider" id="ls-gr" min="1" max="20" step="1" value="5" oninput="updateSliderLabel('ls-gr','ls-gr-val',v=>v+'%/yr')">
+      </div>
+      <div class="control-group">
+        <div class="control-label"><span>Projection Years</span><span id="ls-yr-val">5 years</span></div>
+        <input type="range" class="slider" id="ls-yr" min="1" max="20" step="1" value="5" oninput="updateSliderLabel('ls-yr','ls-yr-val',v=>v+' years')">
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="runLoadSim()">⚡ Simulate Impact</button>
+        <button class="btn btn-outline" onclick="resetLoadSim()">Reset</button>
+      </div>
+    </div>
+
+    <div class="card" id="ls-results-card">
+      <div class="card-title">Impact Assessment</div>
+      <div id="ls-results" style="color:var(--muted);font-size:13px;">Run a simulation to see results here.</div>
+    </div>
+  </div>
+
+  <div class="card" id="ls-map-card" style="display:none;">
+    <div class="card-title">Cascade Impact Map — Affected Buses</div>
+    <svg id="ls-map-svg" viewBox="0 0 900 460" style="width:100%;"></svg>
+  </div>
+
+  <div class="card" id="ls-growth-card" style="display:none;">
+    <div class="card-title">Load Growth & Hotspot Risk Projection</div>
+    <canvas id="ls-growth-chart" height="200"></canvas>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE: PV PLANNER -->
+<!-- ============================================================ -->
+<div class="page" id="page-pv-planner">
+  <h1 style="font-size:20px;font-weight:700;margin-bottom:6px;">Solar PV Integration Planner</h1>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">Find the safest buses for new PV installations and evaluate penetration limits.</p>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">☀️ PV System Parameters</div>
+      <div class="control-group">
+        <div class="control-label">Proposed PV Bus</div>
+        <select id="pv-bus">
+          <option value="all">Evaluate All Buses</option>
+          <option value="3">Bus 3 — Fiapre (safest 33kV)</option>
+          <option value="6">Bus 6 — Awuah Junction (safest)</option>
+          <option value="7">Bus 7 — Cocoa Research</option>
+          <option value="9">Bus 9 — Municipal Hospital (11kV)</option>
+          <option value="10">Bus 10 — Sunyani Market (11kV)</option>
+          <option value="11">Bus 11 — Residential A (11kV)</option>
+          <option value="12">Bus 12 — Residential B (11kV)</option>
+          <option value="13">Bus 13 — Agric Station (11kV)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <div class="control-label"><span>PV Capacity (MW-peak)</span><span id="pv-cap-val">0.5 MWp</span></div>
+        <input type="range" class="slider" id="pv-cap" min="0.1" max="5.0" step="0.1" value="0.5" oninput="updateSliderLabel('pv-cap','pv-cap-val',v=>parseFloat(v).toFixed(1)+' MWp')">
+      </div>
+      <div class="control-group">
+        <div class="control-label">Inverter Type</div>
+        <select id="pv-inv">
+          <option value="unity">Unity PF (cos φ = 1.0)</option>
+          <option value="absorb">Reactive Absorbing (cos φ = 0.95 leading)</option>
+          <option value="inject">Reactive Injecting (cos φ = 0.95 lagging)</option>
+        </select>
+      </div>
+      <button class="btn btn-green" style="width:100%;margin-top:12px;" onclick="runPVPlanner()">☀️ Analyse PV Integration</button>
+    </div>
+
+    <div class="card" style="grid-column:span 2;">
+      <div class="card-title">Bus Suitability Ranking for PV Integration</div>
+      <div id="pv-suitability" style="color:var(--muted);font-size:13px;">Click "Analyse PV Integration" to rank buses.</div>
+    </div>
+  </div>
+
+  <div class="grid-2" id="pv-detail-section" style="display:none;">
+    <div class="card">
+      <div class="card-title">Penetration Limit Analysis</div>
+      <canvas id="pv-limit-chart" height="240"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Voltage Rise Profile Under PV</div>
+      <canvas id="pv-voltage-chart" height="240"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE: ANALYTICS -->
+<!-- ============================================================ -->
+<div class="page" id="page-analytics">
+  <h1 style="font-size:20px;font-weight:700;margin-bottom:16px;">Deep Analytics</h1>
+
+  <div class="inner-tabs">
+    <div class="inner-tab active" onclick="showInner('a-seasonal')">Seasonal Analysis</div>
+    <div class="inner-tab" onclick="showInner('a-bus')">Bus Deep-Dive</div>
+    <div class="inner-tab" onclick="showInner('a-pf')">Power Factor Impact</div>
+    <div class="inner-tab" onclick="showInner('a-corr')">Risk Correlations</div>
+  </div>
+
+  <div class="inner-panel active" id="a-seasonal">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Seasonal Hotspot Rate</div>
+        <canvas id="seasonal-chart" height="220"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Time-of-Day Risk Profile</div>
+        <canvas id="tod-chart" height="220"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Key Seasonal Insights</div>
+      <div class="grid-3">
+        <div class="alert alert-info">
+          <div class="alert-icon">☀️</div>
+          <div><strong>Dry Season</strong><br>Higher irradiance (avg 0.95 norm.) means more PV injection, increasing overvoltage risk at 11kV buses. Hotspot rate ~5% higher.</div>
+        </div>
+        <div class="alert alert-warning">
+          <div class="alert-icon">🌧️</div>
+          <div><strong>Wet Season</strong><strong></strong><br>Lower PV output shifts risk to undervoltage from heavy loads. Evening peaks 18:00–21:00 are most critical.</div>
+        </div>
+        <div class="alert alert-ok">
+          <div class="alert-icon">🕐</div>
+          <div><strong>Peak Risk Window</strong><br>19:00–20:00 is highest risk regardless of season. Load factor reaches 1.0 while PV output drops to zero.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="a-bus">
+    <div class="card">
+      <div class="card-title">Select Bus for Deep Dive</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <select id="a-bus-select" onchange="renderBusDive()" style="max-width:300px;">
+          <option value="5">Bus 5 — Odumase Node (highest risk)</option>
+          <option value="2">Bus 2 — Abesim Junction</option>
+          <option value="1">Bus 1 — Sunyani Substation</option>
+          <option value="10">Bus 10 — Sunyani Market 11kV</option>
+          <option value="12">Bus 12 — Residential B 11kV</option>
+          <option value="3">Bus 3 — Fiapre Feeder (low risk)</option>
+          <option value="6">Bus 6 — Awuah Junction (safe)</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card" id="bus-dive-stats"></div>
+      <div class="card">
+        <div class="card-title">Violation Breakdown</div>
+        <canvas id="bus-dive-chart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="a-pf">
+    <div class="card">
+      <div class="card-title">Power Factor Impact on Grid Stability</div>
+      <canvas id="pf-chart" height="250"></canvas>
+    </div>
+    <div class="grid-3" style="margin-top:20px;">
+      <div class="alert alert-critical">
+        <div class="alert-icon">⚠️</div>
+        <div><strong>Low PF (0.70–0.80)</strong><br>Significantly increases reactive power demand on lines. Causes voltage drops especially on 11kV buses. Thermal loading rises ~30%.</div>
+      </div>
+      <div class="alert alert-warning">
+        <div class="alert-icon">📊</div>
+        <div><strong>Medium PF (0.80–0.92)</strong><br>Acceptable range for ECG distribution. Hotspot risk moderate. Capacitor bank compensation recommended above 0.85.</div>
+      </div>
+      <div class="alert alert-ok">
+        <div class="alert-icon">✅</div>
+        <div><strong>Unity PF (0.95–1.0)</strong><br>Optimal for PV inverters. Minimises reactive flow, reduces line losses, and keeps voltage close to nominal on all buses.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="a-corr">
+    <div class="card">
+      <div class="card-title">Risk Factor Correlation Heatmap</div>
+      <canvas id="corr-chart" height="340"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE: ALERTS -->
+<!-- ============================================================ -->
+<div class="page" id="page-alerts">
+  <h1 style="font-size:20px;font-weight:700;margin-bottom:6px;">Alert Centre</h1>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">System-generated alerts based on ML predictions and threshold violations.</p>
+
+  <div class="grid-4" style="margin-bottom:20px;">
+    <div class="stat-card red">
+      <div class="stat-value" id="alert-count-critical">4</div>
+      <div class="stat-label">Critical Alerts</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-value" id="alert-count-warn">5</div>
+      <div class="stat-label">Warnings</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-value" id="alert-count-info">3</div>
+      <div class="stat-label">Informational</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-value" id="alert-count-ok">4</div>
+      <div class="stat-label">Clear / Normal</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+      <button class="btn btn-outline" onclick="filterAlerts('all')">All</button>
+      <button class="btn btn-danger" onclick="filterAlerts('critical')">Critical</button>
+      <button class="btn btn-outline" style="border-color:var(--orange);color:var(--orange);" onclick="filterAlerts('warning')">Warnings</button>
+      <button class="btn btn-outline" style="border-color:var(--accent);color:var(--accent);" onclick="filterAlerts('info')">Info</button>
+      <button class="btn btn-outline" style="border-color:var(--green);color:var(--green);" onclick="filterAlerts('ok')">Clear</button>
+    </div>
+    <div id="alert-list"></div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE: REPORTS -->
+<!-- ============================================================ -->
+<div class="page" id="page-reports">
+  <h1 style="font-size:20px;font-weight:700;margin-bottom:6px;">Research Report</h1>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">Auto-generated report for the ML framework and simulation findings.</p>
+
+  <div class="card">
+    <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Print / Save PDF</button>
+      <button class="btn btn-outline" onclick="copyReport()">📋 Copy Text</button>
+    </div>
+    <div id="report-content" style="line-height:1.8;font-size:14px;"></div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- JAVASCRIPT -->
+<!-- ============================================================ -->
+<script>
+// ===================== REAL GPS COORDINATES (Sunyani, Ghana) =====================
+// Actual / representative GPS locations for each bus in the Sunyani distribution network
+// Sunyani centre: 7.3349°N, 2.3286°W
+const BUS_GPS = {
+  1: {lat:7.3349, lng:-2.3286, name:"Sunyani BSP Substation",        desc:"GRIDCo Bulk Supply Point — 132/33kV · Main grid entry"},
+  2: {lat:7.3508, lng:-2.3420, name:"Abesim Junction",                desc:"33kV feeder junction · Abesim township"},
+  3: {lat:7.3210, lng:-2.3050, name:"Fiapre Feeder",                  desc:"33kV branch · Fiapre residential area"},
+  4: {lat:7.3650, lng:-2.3600, name:"Nkoranza Road Node",             desc:"33kV · Nkoranza Road industrial corridor"},
+  5: {lat:7.3580, lng:-2.3380, name:"Odumase Node",                   desc:"33kV · Odumase community · Highest risk bus"},
+  6: {lat:7.3280, lng:-2.3200, name:"Awuah Junction",                 desc:"33kV · Safe zone · 0% hotspot rate"},
+  7: {lat:7.3120, lng:-2.2980, name:"Cocoa Research Branch",          desc:"33kV · CRIG / Cocoa Research Institute area"},
+  8: {lat:7.3700, lng:-2.3500, name:"Sunyani West Terminal",          desc:"33kV/11kV zone · Western township"},
+  9: {lat:7.3420, lng:-2.3310, name:"Municipal Hospital 11kV",        desc:"11kV · Sunyani Regional Hospital · Critical load"},
+ 10: {lat:7.3380, lng:-2.3260, name:"Sunyani Central Market 11kV",   desc:"11kV · Market area · High voltage violation risk"},
+ 11: {lat:7.3460, lng:-2.3350, name:"Residential Area A 11kV",       desc:"11kV · Densely populated residential zone"},
+ 12: {lat:7.3400, lng:-2.3290, name:"Residential Area B 11kV",       desc:"11kV · Southern residential · PV integration target"},
+ 13: {lat:7.3180, lng:-2.3140, name:"Agricultural Station 11kV",     desc:"11kV · Agric extension office · End of feeder"},
+};
+
+const LINE_GPS = [
+  [1,2],[1,3],[2,4],[2,5],[3,6],[3,7],[4,8],[5,6],[8,9],[9,10],[9,11],[10,12],[11,13]
+];
+
+// ===================== LEAFLET REAL MAP =====================
+let leafletMap = null;
+let leafletMapSplit = null;
+let leafletMarkers = {};
+let leafletLines = [];
+let currentMapView = 'real';
+
+function initLeafletMap(containerId, mapRef) {
+  const map = L.map(containerId, {
+    center: [7.335, -2.330],
+    zoom: 13,
+    zoomControl: true,
+    attributionControl: true,
+  });
+
+  // Dark OpenStreetMap tile layer
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" style="color:#58a6ff;">OpenStreetMap</a> contributors',
+    maxZoom: 18,
+    className: 'map-tiles-dark'
+  }).addTo(map);
+
+  return map;
+}
+
+function getBusValue(b) {
+  const mode = document.getElementById('map-mode')?.value || 'risk';
+  if (mode === 'risk') return b.mean_risk_prob;
+  if (mode === 'voltage') return Math.abs(b.mean_voltage - 1.0) * 10;
+  if (mode === 'loading') return b.mean_loading / 100;
+  if (mode === 'violations') return Math.max(b.voltage_violation_rate, b.thermal_violation_rate);
+  return b.mean_risk_prob;
+}
+
+function drawLeafletMap(map, markerStore, linesStore) {
+  if (!map) return;
+  const mode = document.getElementById('map-mode')?.value || 'risk';
+
+  // Clear old layers
+  linesStore.forEach(l => map.removeLayer(l));
+  linesStore.length = 0;
+  Object.values(markerStore).forEach(m => map.removeLayer(m));
+  Object.keys(markerStore).forEach(k => delete markerStore[k]);
+
+  // Draw transmission lines first (behind markers)
+  LINE_GPS.forEach(([a, b]) => {
+    const ga = BUS_GPS[a], gb = BUS_GPS[b];
+    const ba = APP_DATA.bus_risk.find(x => x.bus_id === a);
+    const bb = APP_DATA.bus_risk.find(x => x.bus_id === b);
+    const avgRisk = ((getBusValue(ba||{mean_risk_prob:0.3})) + (getBusValue(bb||{mean_risk_prob:0.3}))) / 2;
+    const col = riskColor(avgRisk);
+    const isTransformer = (a === 8 && b === 9);
+    const is33kV = (ga.lat && BUS_GPS[a] && APP_DATA.bus_risk.find(x=>x.bus_id===a)?.bus_kv === 33);
+
+    const line = L.polyline(
+      [[ga.lat, ga.lng], [gb.lat, gb.lng]],
+      {
+        color: col,
+        weight: isTransformer ? 3 : (is33kV ? 4 : 3),
+        opacity: 0.85,
+        dashArray: isTransformer ? '8,5' : null,
+        className: 'grid-line'
+      }
+    ).addTo(map);
+
+    // Line label at midpoint
+    const midLat = (ga.lat + gb.lat) / 2;
+    const midLng = (ga.lng + gb.lng) / 2;
+    const lineLabel = L.marker([midLat, midLng], {
+      icon: L.divIcon({
+        className: '',
+        html: `<div style="background:rgba(22,27,34,0.85);border:1px solid ${col}44;border-radius:4px;padding:1px 5px;font-size:9px;color:${col};font-weight:600;white-space:nowrap;">${isTransformer ? '33/11kV TX' : (is33kV ? '33kV' : '11kV')}</div>`,
+        iconAnchor: [20, 8]
+      }),
+      interactive: false
+    }).addTo(map);
+
+    linesStore.push(line);
+    linesStore.push(lineLabel);
+  });
+
+  // Draw bus markers
+  APP_DATA.bus_risk.forEach(b => {
+    const gps = BUS_GPS[b.bus_id];
+    if (!gps) return;
+    const val = getBusValue(b);
+    const col = riskColor(val);
+    const r = b.bus_kv === 33 ? 18 : 14;
+    const label = riskLabel(val);
+
+    // Pulse ring for critical buses
+    const pulseHtml = val >= 0.5 ? `
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+        width:${r*3.5}px;height:${r*3.5}px;border-radius:50%;
+        border:2px solid ${col};opacity:0.3;
+        animation:leafletPulse 2s infinite;"></div>` : '';
+
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="position:relative;width:${r*2}px;height:${r*2}px;">
+        ${pulseHtml}
+        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+          width:${r*2}px;height:${r*2}px;border-radius:50%;
+          background:${col}22;border:2.5px solid ${col};
+          display:flex;align-items:center;justify-content:center;
+          font-size:${b.bus_kv===33?'11':'10'}px;font-weight:700;color:${col};
+          box-shadow:0 0 12px ${col}66;">
+          ${b.bus_id}
+        </div>
+      </div>`,
+      iconSize: [r*2, r*2],
+      iconAnchor: [r, r],
+      popupAnchor: [0, -r-5]
+    });
+
+    const voltColor = b.mean_voltage < 0.95 ? '#f85149' : b.mean_voltage > 1.05 ? '#e3b341' : '#3fb950';
+    const loadColor = b.mean_loading > 80 ? '#f85149' : b.mean_loading > 60 ? '#d29922' : '#3fb950';
+
+    const popupHtml = `
+      <div style="min-width:240px;">
+        <div style="font-size:14px;font-weight:700;color:${col};margin-bottom:10px;border-bottom:1px solid #30363d;padding-bottom:8px;">
+          Bus ${b.bus_id} — ${busDisplayName(b)}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:11px;">
+          <span style="color:#8b949e;">Voltage Level</span><span style="font-weight:600;">${b.bus_kv} kV</span>
+          <span style="color:#8b949e;">Location</span><span style="font-weight:600;">${gps.lat.toFixed(4)}°N, ${Math.abs(gps.lng).toFixed(4)}°W</span>
+          <span style="color:#8b949e;">Risk Probability</span><span style="color:${col};font-weight:700;">${(val*100).toFixed(1)}% — ${label}</span>
+          <span style="color:#8b949e;">Hotspot Rate</span><span style="font-weight:600;">${(b.hotspot_rate*100).toFixed(1)}%</span>
+          <span style="color:#8b949e;">Mean Voltage</span><span style="color:${voltColor};font-weight:600;">${b.mean_voltage.toFixed(4)} pu</span>
+          <span style="color:#8b949e;">Voltage Range</span><span style="font-weight:600;">${b.min_voltage.toFixed(3)}–${b.max_voltage.toFixed(3)}</span>
+          <span style="color:#8b949e;">Mean Loading</span><span style="color:${loadColor};font-weight:600;">${b.mean_loading.toFixed(1)}%</span>
+          <span style="color:#8b949e;">Max Loading</span><span style="color:${b.max_loading>100?'#f85149':'#e6edf3'};font-weight:600;">${b.max_loading.toFixed(1)}%</span>
+          <span style="color:#8b949e;">V Violations</span><span style="font-weight:600;">${(b.voltage_violation_rate*100).toFixed(1)}%</span>
+          <span style="color:#8b949e;">Thermal Viol.</span><span style="font-weight:600;">${(b.thermal_violation_rate*100).toFixed(1)}%</span>
+          <span style="color:#8b949e;">Mean Load</span><span style="font-weight:600;">${b.mean_Pd.toFixed(3)} MW</span>
+          <span style="color:#8b949e;">PV Injection</span><span style="font-weight:600;">${b.mean_pv_injection.toFixed(4)} MW</span>
+        </div>
+        <div style="margin-top:10px;padding:6px 8px;background:${col}15;border-radius:6px;border:1px solid ${col}33;font-size:10px;color:#8b949e;">
+          ${gps.desc}
+        </div>
+        <div style="margin-top:8px;font-size:10px;color:#8b949e;text-align:center;">
+          <strong style="color:#58a6ff;">Sunyani Distribution Network · ECG / GRIDCo</strong>
+        </div>
+      </div>`;
+
+    const marker = L.marker([gps.lat, gps.lng], { icon })
+      .bindPopup(popupHtml, { className: 'bus-popup', maxWidth: 280 })
+      .addTo(map);
+
+    markerStore[b.bus_id] = marker;
+  });
+
+  // Add Sunyani city label
+  const cityIcon = L.divIcon({
+    className: '',
+    html: `<div style="background:rgba(22,27,34,0.9);border:1px solid #30363d;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;color:#58a6ff;white-space:nowrap;">📍 Sunyani, Bono Region</div>`,
+    iconAnchor: [70, -5]
+  });
+  const cityMarker = L.marker([7.348, -2.345], { icon: cityIcon, interactive: false }).addTo(map);
+  linesStore.push(cityMarker);
+}
+
+function updateRealMap() {
+  if (leafletMap) drawLeafletMap(leafletMap, leafletMarkers, leafletLines);
+  if (leafletMapSplit) drawLeafletMap(leafletMapSplit, {}, []);
+}
+
+function switchMapView(view) {
+  currentMapView = view;
+  document.querySelectorAll('.map-view-tab').forEach(t => t.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+
+  document.getElementById('real-map-view').style.display = 'none';
+  document.getElementById('schematic-map-view').style.display = 'none';
+  document.getElementById('split-map-view').style.display = 'none';
+
+  if (view === 'real') {
+    document.getElementById('real-map-view').style.display = 'block';
+    if (!leafletMap) {
+      leafletMap = initLeafletMap('real-map', leafletMap);
+      drawLeafletMap(leafletMap, leafletMarkers, leafletLines);
+      // Add pulse animation CSS
+      addPulseCSS();
+    } else {
+      setTimeout(() => leafletMap.invalidateSize(), 50);
+    }
+  } else if (view === 'schematic') {
+    document.getElementById('schematic-map-view').style.display = 'block';
+    setTimeout(() => renderMap(), 50);
+  } else if (view === 'split') {
+    document.getElementById('split-map-view').style.display = 'block';
+    setTimeout(() => {
+      if (!leafletMapSplit) {
+        leafletMapSplit = initLeafletMap('real-map-split', leafletMapSplit);
+        drawLeafletMap(leafletMapSplit, {}, []);
+        addPulseCSS();
+      } else {
+        leafletMapSplit.invalidateSize();
+      }
+      // Render schematic in split
+      const svg = document.getElementById('network-svg-split');
+      if (svg) {
+        const busRisk = APP_DATA.bus_risk;
+        renderMapInto(svg, busRisk, {showLabels:true, showVals:true});
+      }
+    }, 100);
+  }
+}
+
+function addPulseCSS() {
+  if (document.getElementById('pulse-style')) return;
+  const style = document.createElement('style');
+  style.id = 'pulse-style';
+  style.textContent = `
+    @keyframes leafletPulse {
+      0%,100%{transform:translate(-50%,-50%) scale(1);opacity:0.3;}
+      50%{transform:translate(-50%,-50%) scale(1.5);opacity:0;}
+    }
+    .map-tiles-dark { filter: brightness(0.65) saturate(0.7) hue-rotate(185deg) contrast(1.1); }
+  `;
+  document.head.appendChild(style);
+}
+
+// ===================== DATA =====================
+const APP_DATA = {"best_model_name":"Random Forest","all_metrics":{"Random Forest":{"accuracy":0.9927,"f1":0.9907,"auc":0.9998,"precision":0.9969,"recall":0.9845},"Gradient Boosting":{"accuracy":0.9933,"f1":0.9914,"auc":0.9997,"precision":0.9963,"recall":0.9865},"Logistic Regression":{"accuracy":0.86,"f1":0.8234,"auc":0.9269,"precision":0.8166,"recall":0.8303}},"features":["bus_kv","is_11kV","is_dry_season","is_weekday","hour_sin","hour_cos","high_pv_hour","evening_peak","cloud_factor","load_factor","Pd_MW","Qd_MVAr","pv_irradiance_norm","pv_penetration_pct","has_pv_injection","pv_injection_MW","pv_power_factor","n_pv_buses","V_mag_pu","V_ang_deg","P_inj_MW","Q_inj_MVAr","max_line_loading_pct","total_line_loss_MW","voltage_deviation_pu","voltage_deviation_abs","pv_load_ratio","pv_times_irr","load_x_voltage"],"feature_importance":[{"feature":"max_line_loading_pct","importance":0.2161},{"feature":"total_line_loss_MW","importance":0.1364},{"feature":"voltage_deviation_abs","importance":0.1055},{"feature":"voltage_deviation_pu","importance":0.0932},{"feature":"V_mag_pu","importance":0.0926},{"feature":"V_ang_deg","importance":0.0653},{"feature":"Pd_MW","importance":0.0456},{"feature":"P_inj_MW","importance":0.0416},{"feature":"load_factor","importance":0.0397},{"feature":"Q_inj_MVAr","importance":0.0381},{"feature":"load_x_voltage","importance":0.0349},{"feature":"Qd_MVAr","importance":0.0343},{"feature":"hour_sin","importance":0.0101},{"feature":"pv_times_irr","importance":0.0077},{"feature":"evening_peak","importance":0.0070}],"bus_risk":[{"bus_id":1,"bus_name":"Sunyani_Substation","bus_kv":33,"hotspot_rate":0.6662,"mean_risk_prob":0.667,"max_risk_prob":1.0,"mean_voltage":1.0,"min_voltage":1.0,"max_voltage":1.0,"mean_loading":98.9,"max_loading":177.7,"voltage_violation_rate":0.0,"thermal_violation_rate":0.665,"mean_Pd":0.0,"mean_pv_injection":0.0},{"bus_id":2,"bus_name":"Abesim_Junction","bus_kv":33,"hotspot_rate":0.678,"mean_risk_prob":0.680,"max_risk_prob":1.0,"mean_voltage":0.9886,"min_voltage":0.9795,"max_voltage":0.9995,"mean_loading":98.9,"max_loading":177.7,"voltage_violation_rate":0.0,"thermal_violation_rate":0.667,"mean_Pd":0.834,"mean_pv_injection":0.022},{"bus_id":3,"bus_name":"Fiapre_Feeder","bus_kv":33,"hotspot_rate":0.055,"mean_risk_prob":0.059,"max_risk_prob":1.0,"mean_voltage":0.9916,"min_voltage":0.9851,"max_voltage":1.0027,"mean_loading":52.8,"max_loading":140.5,"voltage_violation_rate":0.0,"thermal_violation_rate":0.041,"mean_Pd":0.661,"mean_pv_injection":0.019},{"bus_id":4,"bus_name":"Nkoranza_Road","bus_kv":33,"hotspot_rate":0.462,"mean_risk_prob":0.463,"max_risk_prob":1.0,"mean_voltage":0.9754,"min_voltage":0.9549,"max_voltage":1.0085,"mean_loading":76.3,"max_loading":141.3,"voltage_violation_rate":0.0,"thermal_violation_rate":0.446,"mean_Pd":0.556,"mean_pv_injection":0.021},{"bus_id":5,"bus_name":"Odumase_Node","bus_kv":33,"hotspot_rate":0.974,"mean_risk_prob":0.970,"max_risk_prob":1.0,"mean_voltage":0.9865,"min_voltage":0.9759,"max_voltage":1.0067,"mean_loading":15.9,"max_loading":76.4,"voltage_violation_rate":0.0,"thermal_violation_rate":0.0,"mean_Pd":0.764,"mean_pv_injection":0.023},{"bus_id":6,"bus_name":"Awuah_Junction","bus_kv":33,"hotspot_rate":0.0,"mean_risk_prob":0.006,"max_risk_prob":0.814,"mean_voltage":0.9876,"min_voltage":0.978,"max_voltage":1.003,"mean_loading":31.8,"max_loading":76.4,"voltage_violation_rate":0.0,"thermal_violation_rate":0.0,"mean_Pd":0.486,"mean_pv_injection":0.021},{"bus_id":7,"bus_name":"Cocoa_Research_Branch","bus_kv":33,"hotspot_rate":0.0004,"mean_risk_prob":0.005,"max_risk_prob":0.961,"mean_voltage":0.9887,"min_voltage":0.9797,"max_voltage":1.0249,"mean_loading":14.9,"max_loading":140.5,"voltage_violation_rate":0.0,"thermal_violation_rate":0.0004,"mean_Pd":0.417,"mean_pv_injection":0.023},{"bus_id":8,"bus_name":"Sunyani_West_Terminal","bus_kv":33,"hotspot_rate":0.352,"mean_risk_prob":0.350,"max_risk_prob":1.0,"mean_voltage":0.9651,"min_voltage":0.9354,"max_voltage":1.0212,"mean_loading":68.2,"max_loading":127.7,"voltage_violation_rate":0.142,"thermal_violation_rate":0.321,"mean_Pd":0.591,"mean_pv_injection":0.022},{"bus_id":9,"bus_name":"Municipal_Hospital_11kV","bus_kv":11,"hotspot_rate":0.292,"mean_risk_prob":0.287,"max_risk_prob":1.0,"mean_voltage":0.9607,"min_voltage":0.9273,"max_voltage":1.0302,"mean_loading":35.7,"max_loading":234.9,"voltage_violation_rate":0.222,"thermal_violation_rate":0.008,"mean_Pd":0.313,"mean_pv_injection":0.053},{"bus_id":10,"bus_name":"Sunyani_Market_11kV","bus_kv":11,"hotspot_rate":0.403,"mean_risk_prob":0.410,"max_risk_prob":1.0,"mean_voltage":0.9557,"min_voltage":0.9175,"max_voltage":1.0638,"mean_loading":35.4,"max_loading":355.5,"voltage_violation_rate":0.367,"thermal_violation_rate":0.006,"mean_Pd":0.382,"mean_pv_injection":0.045},{"bus_id":11,"bus_name":"Residential_A_11kV","bus_kv":11,"hotspot_rate":0.399,"mean_risk_prob":0.394,"max_risk_prob":1.0,"mean_voltage":0.9563,"min_voltage":0.918,"max_voltage":1.0533,"mean_loading":25.5,"max_loading":223.8,"voltage_violation_rate":0.353,"thermal_violation_rate":0.008,"mean_Pd":0.264,"mean_pv_injection":0.048},{"bus_id":12,"bus_name":"Residential_B_11kV","bus_kv":11,"hotspot_rate":0.423,"mean_risk_prob":0.439,"max_risk_prob":1.0,"mean_voltage":0.9538,"min_voltage":0.9138,"max_voltage":1.0963,"mean_loading":20.97,"max_loading":355.5,"voltage_violation_rate":0.419,"thermal_violation_rate":0.005,"mean_Pd":0.291,"mean_pv_injection":0.050},{"bus_id":13,"bus_name":"Agric_Station_11kV","bus_kv":11,"hotspot_rate":0.405,"mean_risk_prob":0.411,"max_risk_prob":1.0,"mean_voltage":0.9547,"min_voltage":0.9144,"max_voltage":1.0694,"mean_loading":15.6,"max_loading":223.8,"voltage_violation_rate":0.401,"thermal_violation_rate":0.005,"mean_Pd":0.209,"mean_pv_injection":0.048}],"dataset_stats":{"total_scenarios":10000,"total_records":130000,"hotspot_rate":39.31,"voltage_violation_rate":14.64,"thermal_violation_rate":16.71}};
+
+// ===================== BUS POSITIONS FOR MAP =====================
+const BUS_POS = {
+  1:{x:450,y:60,name:"Sunyani\nSubstation",kv:33},
+  2:{x:280,y:160,name:"Abesim\nJunction",kv:33},
+  3:{x:620,y:160,name:"Fiapre\nFeeder",kv:33},
+  4:{x:170,y:280,name:"Nkoranza\nRoad",kv:33},
+  5:{x:340,y:280,name:"Odumase\nNode",kv:33},
+  6:{x:510,y:280,name:"Awuah\nJunction",kv:33},
+  7:{x:700,y:280,name:"Cocoa\nResearch",kv:33},
+  8:{x:250,y:390,name:"West\nTerminal",kv:33},
+  9:{x:420,y:390,name:"Hospital\n11kV",kv:11},
+  10:{x:540,y:390,name:"Market\n11kV",kv:11},
+  11:{x:360,y:490,name:"Res-A\n11kV",kv:11},
+  12:{x:480,y:490,name:"Res-B\n11kV",kv:11},
+  13:{x:600,y:490,name:"Agric\n11kV",kv:11}
+};
+
+const LINES = [
+  [1,2],[1,3],[2,4],[2,5],[3,6],[3,7],[4,8],[5,6],[8,9],[9,10],[9,11],[10,12],[11,13]
+];
+
+// ===================== NAVIGATION =====================
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(id==='map'){
+    setTimeout(()=>{
+      if(!leafletMap){
+        leafletMap=initLeafletMap('real-map',leafletMap);
+        drawLeafletMap(leafletMap,leafletMarkers,leafletLines);
+        addPulseCSS();
+      } else {
+        leafletMap.invalidateSize();
+      }
+    },80);
+  }
+  if(id==='analytics') setTimeout(renderAnalytics,50);
+  if(id==='alerts') renderAlerts();
+  if(id==='reports') renderReport();
+}
+
+function showInner(id){
+  document.querySelectorAll('.inner-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.inner-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(id==='a-bus') renderBusDive();
+}
+
+// ===================== HELPERS =====================
+function formatHour(v){const h=Math.floor(v),m=Math.round((v-h)*60);return h+':'+(m<10?'0':'')+m;}
+function updateSliderLabel(sliderId,labelId,fmt){
+  const v=parseFloat(document.getElementById(sliderId).value);
+  document.getElementById(labelId).textContent=fmt(v);
+  if(sliderId==='p-hour'||sliderId==='p-cloud') updateIrrDisplay();
+}
+function riskColor(prob){
+  if(prob>=0.7)return'#f85149';
+  if(prob>=0.5)return'#d29922';
+  if(prob>=0.3)return'#e3b341';
+  return'#3fb950';
+}
+function riskLabel(prob){
+  if(prob>=0.7)return'CRITICAL';
+  if(prob>=0.5)return'HIGH';
+  if(prob>=0.3)return'MEDIUM';
+  return'NORMAL';
+}
+function busDisplayName(b){return b.bus_name.replace(/_/g,' ');}
+
+// ===================== IRRADIANCE DISPLAY =====================
+function solarIrr(hour,season,cloud){
+  if(hour<5.75||hour>18.25)return 0;
+  const peak=season==='dry'?0.95:0.76;
+  const peakH=season==='dry'?12.0:12.5;
+  const width=season==='dry'?6.5:5.8;
+  const irr=peak*Math.exp(-0.5*Math.pow((hour-peakH)/(width/2.35),2))*cloud;
+  return Math.max(0,Math.min(1,irr));
+}
+function updateIrrDisplay(){
+  const h=parseFloat(document.getElementById('p-hour').value);
+  const s=document.getElementById('p-season').value;
+  const c=parseFloat(document.getElementById('p-cloud').value);
+  const irr=solarIrr(h,s,c);
+  const el=document.getElementById('irr-display');
+  if(el){el.textContent=irr.toFixed(3)+' pu';
+    el.style.color=irr>0.5?'#e3b341':irr>0.1?'#58a6ff':'#8b949e';}
+}
+
+// ===================== DASHBOARD BARS =====================
+function renderBusRiskBars(){
+  const sorted=[...APP_DATA.bus_risk].sort((a,b)=>b.mean_risk_prob-a.mean_risk_prob);
+  const el=document.getElementById('bus-risk-bars');
+  if(!el)return;
+  el.innerHTML=sorted.map(b=>`
+    <div class="bar-row">
+      <div class="bar-label" title="${busDisplayName(b)}">${busDisplayName(b)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${b.mean_risk_prob*100}%;background:${riskColor(b.mean_risk_prob)};"></div></div>
+      <div class="bar-val">${(b.mean_risk_prob*100).toFixed(1)}%</div>
+    </div>`).join('');
+}
+
+function renderFeatureImportanceBars(){
+  const el=document.getElementById('feature-importance-bars');
+  if(!el)return;
+  const max=APP_DATA.feature_importance[0].importance;
+  el.innerHTML=APP_DATA.feature_importance.slice(0,10).map(f=>`
+    <div class="bar-row">
+      <div class="bar-label" title="${f.feature}">${f.feature}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${f.importance/max*100}%;background:var(--accent);"></div></div>
+      <div class="bar-val">${(f.importance*100).toFixed(1)}%</div>
+    </div>`).join('');
+}
+
+// ===================== CAUSE PIE CHART =====================
+function renderCauseChart(){
+  const canvas=document.getElementById('cause-chart');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const data=[{label:'Thermal Overload',val:20297,color:'#d29922'},{label:'Undervoltage',val:19015,color:'#f85149'},{label:'Reverse Flow',val:11773,color:'#bc8cff'},{label:'Overvoltage',val:12,color:'#e3b341'}];
+  const total=data.reduce((a,d)=>a+d.val,0);
+  const cx=canvas.width/2,cy=canvas.height/2,r=75;
+  let angle=-Math.PI/2;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  data.forEach(d=>{
+    const slice=d.val/total*2*Math.PI;
+    ctx.beginPath();ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,angle,angle+slice);
+    ctx.fillStyle=d.color;ctx.fill();
+    ctx.strokeStyle='#0d1117';ctx.lineWidth=2;ctx.stroke();
+    angle+=slice;
+  });
+  const leg=document.getElementById('cause-legend');
+  if(leg)leg.innerHTML='<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:11px;">'+data.map(d=>`<div style="display:flex;align-items:center;gap:5px;"><div style="width:10px;height:10px;border-radius:50%;background:${d.color};"></div><span style="color:var(--muted);">${d.label}: <strong style="color:var(--text);">${(d.val/total*100).toFixed(1)}%</strong></span></div>`).join('')+'</div>';
+}
+
+// ===================== VOLTAGE PROFILE CHART =====================
+function renderVoltageProfile(){
+  const canvas=document.getElementById('voltage-profile-chart');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const buses=APP_DATA.bus_risk;
+  const pad={l:40,r:20,t:20,b:40};
+  const cw=W-pad.l-pad.r,ch=H-pad.t-pad.b;
+  const n=buses.length;
+  const bw=cw/n;
+  const vmin=0.88,vmax=1.12;
+  const yScale=v=>(pad.t+(vmax-v)/(vmax-vmin)*ch);
+  // Grid lines
+  [0.90,0.95,1.00,1.05,1.10].forEach(v=>{
+    const y=yScale(v);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cw,y);
+    ctx.strokeStyle=v===0.95||v===1.05?'rgba(248,81,73,.4)':'rgba(48,54,61,.5)';
+    ctx.lineWidth=v===1.0?1.5:1;ctx.stroke();
+    ctx.fillStyle='#8b949e';ctx.font='10px sans-serif';
+    ctx.fillText(v.toFixed(2),2,y+4);
+  });
+  // Bars
+  buses.forEach((b,i)=>{
+    const x=pad.l+i*bw+bw*0.15;
+    const bww=bw*0.7;
+    const yNom=yScale(1.0),yMean=yScale(b.mean_voltage);
+    const yMin=yScale(b.min_voltage),yMax=yScale(b.max_voltage);
+    // Range line
+    ctx.beginPath();ctx.moveTo(x+bww/2,yMin);ctx.lineTo(x+bww/2,yMax);
+    ctx.strokeStyle=riskColor(b.mean_risk_prob);ctx.lineWidth=2;ctx.stroke();
+    // Mean bar
+    const barH=Math.abs(yMean-yNom);
+    const barY=Math.min(yMean,yNom);
+    ctx.fillStyle=riskColor(b.mean_risk_prob)+'99';
+    ctx.fillRect(x,barY,bww,barH||2);
+    // Label
+    ctx.fillStyle='#8b949e';ctx.font='9px sans-serif';ctx.textAlign='center';
+    ctx.fillText(busDisplayName(b).split(' ')[0].replace('\n',''),x+bww/2,H-4);
+  });
+  // Limit lines label
+  ctx.fillStyle='#f85149';ctx.font='10px sans-serif';ctx.textAlign='left';
+  ctx.fillText('Vmax limit',pad.l+2,yScale(1.05)-3);
+  ctx.fillText('Vmin limit',pad.l+2,yScale(0.95)+12);
+}
+
+// ===================== MAP =====================
+function renderMap(overrides={}){
+  const svg=document.getElementById('network-svg');
+  if(!svg)return;
+  const mode=document.getElementById('map-mode')?.value||'risk';
+  const showLabels=document.getElementById('show-labels')?.checked!==false;
+  const showVals=document.getElementById('show-values')?.checked!==false;
+  const W=900,H=560;
+  let html='';
+
+  // Background gradient
+  html+=`<defs>
+    <radialGradient id="bg-grad" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" style="stop-color:#1c2333"/>
+      <stop offset="100%" style="stop-color:#0d1117"/>
+    </radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L6,3 z" fill="#58a6ff66"/>
+    </marker>
+  </defs>`;
+  html+=`<rect width="${W}" height="${H}" fill="url(#bg-grad)"/>`;
+
+  // Value for each bus
+  function busVal(b){
+    if(mode==='risk') return b.mean_risk_prob;
+    if(mode==='voltage') return b.mean_voltage;
+    if(mode==='loading') return b.mean_loading/100;
+    if(mode==='violations') return Math.max(b.voltage_violation_rate,b.thermal_violation_rate);
+    return b.mean_risk_prob;
+  }
+  function busColor(b){
+    const v=busVal(b);
+    if(mode==='voltage'){
+      if(v>1.05) return '#f85149';
+      if(v<0.95) return '#d29922';
+      return '#3fb950';
+    }
+    return riskColor(v);
+  }
+
+  const bRisk=overrides.busRisk||APP_DATA.bus_risk;
+
+  // Draw lines
+  LINES.forEach(([a,b])=>{
+    const pa=BUS_POS[a],pb=BUS_POS[b];
+    const ba=bRisk.find(x=>x.bus_id===a);
+    const bb=bRisk.find(x=>x.bus_id===b);
+    const avgRisk=((ba?.mean_risk_prob||0)+(bb?.mean_risk_prob||0))/2;
+    const lc=riskColor(avgRisk);
+    const lw=pa.kv===33&&pb.kv===33?3:2;
+    const isDashed=a===8&&b===9;
+    html+=`<line x1="${pa.x}" y1="${pa.y}" x2="${pb.x}" y2="${pb.y}" 
+      stroke="${lc}44" stroke-width="${lw+4}"/>`;
+    html+=`<line x1="${pa.x}" y1="${pa.y}" x2="${pb.x}" y2="${pb.y}" 
+      stroke="${lc}" stroke-width="${lw}" ${isDashed?'stroke-dasharray="6,3"':''} marker-end="url(#arrow)"/>`;
+  });
+
+  // Voltage level region labels
+  html+=`<text x="30" y="30" fill="#58a6ff44" font-size="11" font-weight="600">33kV SUB-TRANSMISSION</text>`;
+  html+=`<text x="30" y="360" fill="#bc8cff44" font-size="11" font-weight="600">11kV DISTRIBUTION</text>`;
+  html+=`<line x1="20" y1="345" x2="880" y2="345" stroke="#30363d" stroke-width="1" stroke-dasharray="4,4"/>`;
+
+  // Draw buses
+  bRisk.forEach(b=>{
+    const pos=BUS_POS[b.bus_id];
+    if(!pos)return;
+    const col=busColor(b);
+    const val=busVal(b);
+    const r=b.bus_kv===33?20:16;
+    const isHigh=val>=0.5;
+
+    // Pulse ring for high risk
+    if(isHigh&&mode==='risk'){
+      html+=`<circle cx="${pos.x}" cy="${pos.y}" r="${r+10}" fill="none" stroke="${col}" stroke-width="1.5" opacity="0.3">
+        <animate attributeName="r" values="${r+6};${r+18};${r+6}" dur="2s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.4;0;0.4" dur="2s" repeatCount="indefinite"/>
+      </circle>`;
+    }
+
+    // Bus circle
+    html+=`<circle cx="${pos.x}" cy="${pos.y}" r="${r}" fill="${col}22" stroke="${col}" stroke-width="2.5" 
+      class="bus-node" style="cursor:pointer;" filter="url(#glow)"
+      onmouseenter="showBusTooltip(event,${b.bus_id})" onmouseleave="hideTooltip()"
+      onclick="handleBusClick(${b.bus_id})"/>`;
+
+    // Bus ID
+    html+=`<text x="${pos.x}" y="${pos.y+4}" text-anchor="middle" fill="${col}" font-size="11" font-weight="700">${b.bus_id}</text>`;
+
+    // Value label
+    if(showVals){
+      let valStr='';
+      if(mode==='risk') valStr=(val*100).toFixed(0)+'%';
+      else if(mode==='voltage') valStr=val.toFixed(3);
+      else if(mode==='loading') valStr=(val*100).toFixed(0)+'%';
+      else if(mode==='violations') valStr=(val*100).toFixed(0)+'%';
+      html+=`<text x="${pos.x}" y="${pos.y-r-5}" text-anchor="middle" fill="${col}" font-size="10" font-weight="600">${valStr}</text>`;
+    }
+
+    // Name label
+    if(showLabels){
+      const lines=pos.name.split('\n');
+      const lx=pos.x+(pos.x<450?-r-5:r+5);
+      const anchor=pos.x<450?'end':'start';
+      lines.forEach((line,i)=>{
+        html+=`<text x="${lx}" y="${pos.y-4+(i*13)}" text-anchor="${anchor}" fill="#e6edf3" font-size="10">${line}</text>`;
+      });
+    }
+  });
+
+  svg.innerHTML=html;
+
+  // Legend bar
+  const lb=document.getElementById('map-legend-bar');
+  if(lb){
+    if(mode==='risk'||mode==='violations'){
+      lb.innerHTML=`<span style="color:var(--muted);font-weight:600;font-size:11px;">RISK LEVEL:</span>
+        <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:50%;background:#3fb950;"></div><span>&lt;30% Normal</span></div>
+        <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:50%;background:#e3b341;"></div><span>30–50% Medium</span></div>
+        <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:50%;background:#d29922;"></div><span>50–70% High</span></div>
+        <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:50%;background:#f85149;"></div><span>≥70% Critical</span></div>
+        <div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:50%;background:#58a6ff;"></div><span>— Line (33kV)</span></div>
+        <div style="display:flex;align-items:center;gap:6px;border-left:1px dashed var(--border);padding-left:16px;"><span style="font-style:italic;">Dashed = Transformer</span></div>`;
+    }
+  }
+}
+
+function showBusTooltip(evt,busId){
+  const b=APP_DATA.bus_risk.find(x=>x.bus_id===busId);
+  if(!b)return;
+  const tip=document.getElementById('tooltip');
+  const risk=b.mean_risk_prob;
+  tip.innerHTML=`<div class="tooltip-title">${busDisplayName(b)}</div>
+    <div class="tooltip-row"><span>Voltage Level</span><span>${b.bus_kv}kV</span></div>
+    <div class="tooltip-row"><span>Risk Probability</span><span style="color:${riskColor(risk)};font-weight:700;">${(risk*100).toFixed(1)}% — ${riskLabel(risk)}</span></div>
+    <div class="tooltip-row"><span>Hotspot Rate</span><span>${(b.hotspot_rate*100).toFixed(1)}%</span></div>
+    <div class="tooltip-row"><span>Mean Voltage</span><span>${b.mean_voltage.toFixed(4)} pu</span></div>
+    <div class="tooltip-row"><span>Min / Max V</span><span>${b.min_voltage.toFixed(3)} / ${b.max_voltage.toFixed(3)}</span></div>
+    <div class="tooltip-row"><span>Mean Loading</span><span>${b.mean_loading.toFixed(1)}%</span></div>
+    <div class="tooltip-row"><span>Voltage Viol.</span><span>${(b.voltage_violation_rate*100).toFixed(1)}%</span></div>
+    <div class="tooltip-row"><span>Thermal Viol.</span><span>${(b.thermal_violation_rate*100).toFixed(1)}%</span></div>
+    <div class="tooltip-row"><span>Mean Load</span><span>${b.mean_Pd.toFixed(3)} MW</span></div>
+    <div style="margin-top:8px;font-size:10px;color:var(--muted);">Click for details</div>`;
+  tip.style.display='block';
+  tip.style.left=(evt.clientX+14)+'px';
+  tip.style.top=(evt.clientY-10)+'px';
+}
+function hideTooltip(){document.getElementById('tooltip').style.display='none';}
+function handleBusClick(busId){
+  showPage('predict');
+  document.querySelector('.nav-tab[onclick="showPage(\'predict\')"]').classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>{if(i!==2)t.classList.remove('active');});
+}
+
+// ===================== BUS DETAIL TABLE =====================
+function renderBusDetailTable(){
+  const el=document.getElementById('bus-detail-table');
+  if(!el)return;
+  el.innerHTML=APP_DATA.bus_risk.map(b=>{
+    const risk=b.mean_risk_prob;
+    const gps=BUS_GPS[b.bus_id];
+    const status=risk>=0.7?'<span class="badge badge-red">CRITICAL</span>':risk>=0.5?'<span class="badge badge-orange">HIGH</span>':risk>=0.3?'<span class="badge badge-orange" style="color:var(--yellow)">MEDIUM</span>':'<span class="badge badge-green">NORMAL</span>';
+    return `<tr>
+      <td><strong>${b.bus_id}</strong></td>
+      <td>${busDisplayName(b)}</td>
+      <td><span class="badge ${b.bus_kv===33?'badge-blue':'badge-purple'}">${b.bus_kv}kV</span></td>
+      <td style="font-size:11px;color:var(--muted);">${gps?gps.lat.toFixed(4)+'°N, '+Math.abs(gps.lng).toFixed(4)+'°W':'—'}</td>
+      <td><span style="color:${riskColor(risk)};font-weight:700;">${(risk*100).toFixed(1)}%</span></td>
+      <td>${(b.hotspot_rate*100).toFixed(1)}%</td>
+      <td>${b.mean_voltage.toFixed(4)}</td>
+      <td style="color:${b.max_loading>80?'var(--red)':b.max_loading>60?'var(--orange)':'var(--text)'};">${b.max_loading.toFixed(1)}%</td>
+      <td>${(b.voltage_violation_rate*100).toFixed(1)}%</td>
+      <td>${(b.thermal_violation_rate*100).toFixed(1)}%</td>
+      <td>${status}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ===================== ML PREDICTION ENGINE =====================
+function computeRiskProb(busData, conditions){
+  // Heuristic RF-mimicking prediction using feature weights
+  const weights={max_line_loading_pct:0.216,total_line_loss_MW:0.136,voltage_deviation_abs:0.105,voltage_deviation_pu:0.093,V_mag_pu:0.093,Pd_MW:0.046,load_factor:0.040,pv_penetration_pct:0.015,has_pv_injection:0.020,pv_times_irr:0.008};
+
+  // Estimate grid state from conditions
+  const lf=conditions.load_factor;
+  const pvPen=conditions.pv_penetration_pct/100;
+  const irr=conditions.irradiance;
+  const extra=conditions.extra_mw;
+  const extraBus=conditions.extra_bus;
+
+  // Base load scaled by load factor
+  let Pd=(busData.mean_Pd*lf)+(busData.bus_id===extraBus?extra:0);
+  // PV injection
+  const pvInj=busData.mean_pv_injection*pvPen*irr*10;
+  // Estimate voltage: rough linear model
+  const vDrop=Pd*0.04/10+pvInj*0.01;
+  const vRise=pvInj*0.02;
+  let V=busData.mean_voltage-vDrop+vRise;
+  V=Math.max(0.88,Math.min(1.12,V));
+  const vDev=Math.abs(V-1.0);
+  // Estimate line loading
+  let loading=busData.mean_loading*(Pd/Math.max(busData.mean_Pd,0.1))*lf+extra*15/Math.max(busData.mean_loading,10);
+  loading=Math.max(0,Math.min(200,loading));
+  const loss=loading*0.002;
+
+  // Score
+  let score=0;
+  score+=Math.min(loading/100,1)*weights.max_line_loading_pct;
+  score+=Math.min(loss/0.5,1)*weights.total_line_loss_MW;
+  score+=Math.min(vDev/0.05,1)*weights.voltage_deviation_abs;
+  score+=Math.min(vDev/0.05,1)*weights.voltage_deviation_pu;
+  score+=(1-Math.min(Math.max(V,0),1))*weights.V_mag_pu;
+  score+=Math.min(Pd/2,1)*weights.Pd_MW;
+  score+=Math.min(lf,1)*weights.load_factor;
+  score+=pvPen*weights.pv_penetration_pct;
+  score+=(pvInj>0?1:0)*weights.has_pv_injection;
+  score+=Math.min(pvPen*irr,1)*weights.pv_times_irr;
+
+  // Blend with base historical risk
+  const blended=0.55*score/0.25+0.45*busData.mean_risk_prob;
+  // Extra load penalty
+  const extraPenalty=busData.bus_id===extraBus?extra*0.08:0;
+  return Math.min(1,Math.max(0,blended+extraPenalty));
+}
+
+// Backend API base. Same-origin by default (Flask serves this file), so ''
+// works both when opened via http://localhost:5000/ and when embedded
+// behind a reverse proxy. Override by setting window.API_BASE before this
+// script runs if the API lives on a different host.
+const API_BASE = window.API_BASE || '';
+
+async function runPrediction(evt){
+  const hour=parseFloat(document.getElementById('p-hour').value);
+  const season=document.getElementById('p-season').value;
+  const daytype=document.getElementById('p-daytype').value;
+  const cloud=parseFloat(document.getElementById('p-cloud').value);
+  const lf=parseFloat(document.getElementById('p-lf').value);
+  const extra=parseFloat(document.getElementById('p-extra').value);
+  const extraBus=parseInt(document.getElementById('p-extra-bus').value);
+  const pvPen=parseFloat(document.getElementById('p-pvpen').value);
+  const pvBuses=parseInt(document.getElementById('p-pvbuses').value);
+  const pvPf=parseFloat(document.getElementById('p-pvpf').value);
+
+  const btn=(evt&&evt.currentTarget)||document.querySelector('#page-predict .btn-primary');
+  const btnOrigText=btn?btn.textContent:null;
+  if(btn){btn.disabled=true;btn.textContent='🔄 Running model...';}
+
+  const payload={
+    hour, season, day_type:daytype, cloud_factor:cloud,
+    load_factor:lf,
+    pv_penetration_pct:pvPen, n_pv_buses:pvBuses, pv_power_factor:pvPf,
+    extra_loads: extra>0 ? {[extraBus]:extra} : {},
+    model:'rf',
+  };
+
+  let data;
+  try{
+    const resp=await fetch(API_BASE+'/api/predict',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),
+    });
+    const body=await resp.json().catch(()=>({}));
+    if(!resp.ok) throw new Error(body.error||('Server returned HTTP '+resp.status));
+    data=body;
+  }catch(err){
+    const resDiv=document.getElementById('predict-results');
+    resDiv.style.display='block';
+    resDiv.classList.add('fade-in');
+    document.getElementById('pred-summary-badges').innerHTML=
+      `<span class="badge badge-red">⚠️ Prediction failed — ${err.message}</span>`;
+    document.getElementById('pred-bus-cards').innerHTML=
+      `<div class="alert alert-critical"><div class="alert-icon">⚠️</div>
+       <div style="font-size:13px;">Could not reach the prediction backend at <code>${API_BASE||'(same origin)'}/api/predict</code>.
+       Make sure the Flask server is running (<code>python backend/app.py</code>) and that
+       <code>sunyani_models.pkl</code> loaded successfully.</div></div>`;
+    document.getElementById('pred-risk-bars').innerHTML='';
+    document.getElementById('rec-list').innerHTML='';
+    if(btn){btn.disabled=false;btn.textContent=btnOrigText;}
+    resDiv.scrollIntoView({behavior:'smooth',block:'start'});
+    return;
+  }
+  if(btn){btn.disabled=false;btn.textContent=btnOrigText;}
+
+  const irr=data.summary.irradiance;
+  const conditions={load_factor:data.summary.load_factor,irradiance:irr,pv_penetration_pct:pvPen,pv_buses:pvBuses,pv_pf:pvPf,extra_mw:extra,extra_bus:extraBus,hour,season};
+
+  // Merge live model output with the static historical stats (used for
+  // extra context like historical violation rates in the recommendations).
+  const busResults=data.results.map(r=>{
+    const hist=APP_DATA.bus_risk.find(b=>b.bus_id===r.bus_id)||{};
+    return {
+      ...hist,
+      predicted_risk:r.risk_prob,
+      hotspot:r.hotspot,
+      reason:r.reason,
+      Pd_MW_live:r.Pd_MW,
+      V_mag_live:r.V_mag_est,
+      line_loading_live:r.line_loading,
+      pv_inj_live:r.pv_inj,
+    };
+  }).sort((a,b)=>b.predicted_risk-a.predicted_risk);
+
+  // Show results
+  const resDiv=document.getElementById('predict-results');
+  resDiv.style.display='block';
+  resDiv.classList.add('fade-in');
+
+  // Summary badges
+  const critical=busResults.filter(b=>b.predicted_risk>=0.7);
+  const high=busResults.filter(b=>b.predicted_risk>=0.5&&b.predicted_risk<0.7);
+  const medium=busResults.filter(b=>b.predicted_risk>=0.3&&b.predicted_risk<0.5);
+  document.getElementById('pred-summary-badges').innerHTML=`
+    <span class="badge badge-red">🔴 ${critical.length} Critical</span>
+    <span class="badge badge-orange">🟠 ${high.length} High</span>
+    <span class="badge" style="background:rgba(227,179,65,.15);color:#e3b341;border-color:rgba(227,179,65,.3);">🟡 ${medium.length} Medium</span>
+    <span class="badge badge-green">🟢 ${busResults.filter(b=>b.predicted_risk<0.3).length} Normal</span>`;
+
+  // Bus cards
+  document.getElementById('pred-bus-cards').innerHTML=busResults.map(b=>{
+    const cls=b.predicted_risk>=0.7?'hotspot':b.predicted_risk>=0.5?'warning':'';
+    const col=riskColor(b.predicted_risk);
+    return `<div class="result-bus-card ${cls}">
+      <div class="result-bus-name">${busDisplayName(b)}</div>
+      <div class="result-bus-prob" style="color:${col};">${(b.predicted_risk*100).toFixed(0)}%</div>
+      <div class="result-bus-kv">${b.bus_kv}kV</div>
+      <div style="margin-top:6px;"><span class="badge badge-${b.predicted_risk>=0.7?'red':b.predicted_risk>=0.5?'orange':'green'}" style="font-size:9px;">${riskLabel(b.predicted_risk)}</span></div>
+    </div>`;
+  }).join('');
+
+  // Affected area map
+  renderPredMap('pred-map-svg', busResults);
+
+  // Risk bars
+  document.getElementById('pred-risk-bars').innerHTML=busResults.map(b=>`
+    <div class="bar-row">
+      <div class="bar-label">${busDisplayName(b)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${b.predicted_risk*100}%;background:${riskColor(b.predicted_risk)};"></div></div>
+      <div class="bar-val" style="color:${riskColor(b.predicted_risk)};">${(b.predicted_risk*100).toFixed(0)}%</div>
+    </div>`).join('');
+
+  // Recommendations
+  generateRecommendations(busResults, conditions);
+
+  resDiv.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderPredMap(svgId, busResults){
+  const svg=document.getElementById(svgId);
+  if(!svg)return;
+  const scaledRisk=APP_DATA.bus_risk.map(orig=>{
+    const found=busResults.find(b=>b.bus_id===orig.bus_id);
+    return found?{...orig,mean_risk_prob:found.predicted_risk}:{...orig};
+  });
+  // Temporarily override and render
+  const prev=APP_DATA.bus_risk;
+  renderMapInto(svg, scaledRisk, {showLabels:true, showVals:true});
+}
+
+function renderMapInto(svg, busRisk, opts){
+  const W=900,H=460;
+  let html=`<defs>
+    <radialGradient id="bg2" cx="50%" cy="50%" r="70%"><stop offset="0%" style="stop-color:#1c2333"/><stop offset="100%" style="stop-color:#0d1117"/></radialGradient>
+    <filter id="g2"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs><rect width="${W}" height="${H}" fill="url(#bg2)"/>`;
+  html+=`<text x="20" y="22" fill="#58a6ff44" font-size="10">33kV SUB-TRANSMISSION</text>`;
+  html+=`<text x="20" y="320" fill="#bc8cff44" font-size="10">11kV DISTRIBUTION</text>`;
+  html+=`<line x1="10" y1="305" x2="890" y2="305" stroke="#30363d" stroke-width="1" stroke-dasharray="4,4"/>`;
+  LINES.forEach(([a,b])=>{
+    const pa=BUS_POS[a],pb=BUS_POS[b];
+    const scale=H/560;
+    const pax=pa.x,pay=pa.y*scale*0.82+10,pbx=pb.x,pby=pb.y*scale*0.82+10;
+    const ba=busRisk.find(x=>x.bus_id===a);
+    const bb=busRisk.find(x=>x.bus_id===b);
+    const avgR=((ba?.mean_risk_prob||0)+(bb?.mean_risk_prob||0))/2;
+    const lc=riskColor(avgR);
+    html+=`<line x1="${pax}" y1="${pay}" x2="${pbx}" y2="${pby}" stroke="${lc}44" stroke-width="5"/>`;
+    html+=`<line x1="${pax}" y1="${pay}" x2="${pbx}" y2="${pby}" stroke="${lc}" stroke-width="2" ${a===8&&b===9?'stroke-dasharray="5,3"':''}/>`;
+  });
+  busRisk.forEach(b=>{
+    const pos=BUS_POS[b.bus_id];if(!pos)return;
+    const scale=H/560;
+    const cx=pos.x,cy=pos.y*scale*0.82+10;
+    const col=riskColor(b.mean_risk_prob);
+    const r=b.bus_kv===33?18:14;
+    if(b.mean_risk_prob>=0.5){
+      html+=`<circle cx="${cx}" cy="${cy}" r="${r+12}" fill="none" stroke="${col}" stroke-width="1" opacity="0.25">
+        <animate attributeName="r" values="${r+6};${r+16};${r+6}" dur="2s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.3;0;0.3" dur="2s" repeatCount="indefinite"/>
+      </circle>`;
+    }
+    html+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}22" stroke="${col}" stroke-width="2.5" filter="url(#g2)"/>`;
+    html+=`<text x="${cx}" y="${cy+4}" text-anchor="middle" fill="${col}" font-size="10" font-weight="700">${b.bus_id}</text>`;
+    if(opts.showVals)html+=`<text x="${cx}" y="${cy-r-4}" text-anchor="middle" fill="${col}" font-size="9" font-weight="700">${(b.mean_risk_prob*100).toFixed(0)}%</text>`;
+    if(opts.showLabels){
+      const nm=pos.name.split('\n')[0];
+      const lx=cx+(cx<450?-r-4:r+4);
+      html+=`<text x="${lx}" y="${cy+3}" text-anchor="${cx<450?'end':'start'}" fill="#e6edf3" font-size="9">${nm}</text>`;
+    }
+  });
+  svg.innerHTML=html;
+}
+
+function generateRecommendations(busResults, conditions){
+  const critical=busResults.filter(b=>b.predicted_risk>=0.7);
+  const high=busResults.filter(b=>b.predicted_risk>=0.5&&b.predicted_risk<0.7);
+  let recs=[];
+
+  if(critical.length>0){
+    critical.forEach(b=>{
+      if(b.thermal_violation_rate>0.3)
+        recs.push({type:'critical',icon:'🔌',text:`<strong>${busDisplayName(b)}</strong>: Thermal overload risk is high (${(b.thermal_violation_rate*100).toFixed(0)}% historical rate). Consider load shedding or re-routing through an alternate feeder path.`});
+      if(b.voltage_violation_rate>0.2)
+        recs.push({type:'critical',icon:'⚡',text:`<strong>${busDisplayName(b)}</strong>: Voltage violation likely (${(b.voltage_violation_rate*100).toFixed(0)}% of scenarios). Install voltage regulator or capacitor bank at or near this bus.`});
+    });
+  }
+  if(conditions.pv_penetration_pct>40)
+    recs.push({type:'warning',icon:'☀️',text:`High PV penetration (${conditions.pv_penetration_pct.toFixed(0)}%) detected. Reverse power flow likely on 11kV buses. Activate smart inverter volt-var control or curtailment if voltage exceeds 1.05 pu.`});
+  if(conditions.extra_mw>0)
+    recs.push({type:'warning',icon:'📍',text:`New load of ${conditions.extra_mw.toFixed(1)} MW added to Bus ${conditions.extra_bus}. Verify transformer headroom and consider distributed load allocation across adjacent buses.`});
+  if(conditions.hour>=17&&conditions.hour<=21)
+    recs.push({type:'info',icon:'🌆',text:`Evening peak period (${formatHour(conditions.hour)}). This is the highest-risk window for Sunyani feeder. Demand response programs active.`});
+  if(high.length>0)
+    recs.push({type:'info',icon:'📊',text:`${high.length} bus(es) in HIGH risk zone: ${high.map(b=>busDisplayName(b)).join(', ')}. Monitor closely. No immediate action required but alert field operators.`});
+  if(recs.length===0)
+    recs.push({type:'ok',icon:'✅',text:`All buses within normal operating parameters for current conditions. No immediate action required.`});
+
+  const typeMap={critical:'alert-critical',warning:'alert-warning',info:'alert-info',ok:'alert-ok'};
+  document.getElementById('rec-list').innerHTML=recs.map(r=>`
+    <div class="alert ${typeMap[r.type]}">
+      <div class="alert-icon">${r.icon}</div>
+      <div style="font-size:13px;">${r.text}</div>
+    </div>`).join('');
+}
+
+// ===================== LOAD SIMULATOR =====================
+function runLoadSim(){
+  const busId=parseInt(document.getElementById('ls-bus').value);
+  const type=document.getElementById('ls-type').value;
+  const Pmw=parseFloat(document.getElementById('ls-p').value);
+  const pf=parseFloat(document.getElementById('ls-pf').value);
+  const gr=parseFloat(document.getElementById('ls-gr').value)/100;
+  const yrs=parseInt(document.getElementById('ls-yr').value);
+  const Qmvar=Pmw*Math.tan(Math.arccos?Math.acos(pf):0.527);
+
+  const busInfo=APP_DATA.bus_risk.find(b=>b.bus_id===busId);
+
+  // Simulate cascade
+  const affected=[];
+  APP_DATA.bus_risk.forEach(b=>{
+    // Electrical adjacency weights (simplified topology)
+    const adj={1:[2,3],2:[1,4,5],3:[1,6,7],4:[2,8],5:[2,6],6:[3,5],7:[3],8:[4,9],9:[8,10,11],10:[9,12],11:[9,13],12:[10],13:[11]};
+    const directNeighbors=adj[busId]||[];
+    let impactFactor=0;
+    if(b.bus_id===busId) impactFactor=1.0;
+    else if(directNeighbors.includes(b.bus_id)) impactFactor=0.6;
+    else{
+      // 2nd degree
+      let is2nd=false;
+      directNeighbors.forEach(n=>{if((adj[n]||[]).includes(b.bus_id))is2nd=true;});
+      impactFactor=is2nd?0.25:0.05;
+    }
+    const newRisk=Math.min(1,b.mean_risk_prob+impactFactor*Pmw*0.12);
+    affected.push({...b,impact_factor:impactFactor,new_risk:newRisk,delta:newRisk-b.mean_risk_prob});
+  });
+
+  // Growth data
+  const years=Array.from({length:yrs+1},(_,i)=>i);
+  const growthMW=years.map(y=>Pmw*Math.pow(1+gr,y));
+  const systemRisk=years.map(y=>{
+    const totalP=growthMW[y];
+    return Math.min(0.95,0.393+totalP*0.04);
+  });
+
+  // Render results
+  document.getElementById('ls-results-card').querySelector('.card-title').textContent='Impact Assessment — '+busInfo.bus_name.replace(/_/g,' ');
+  document.getElementById('ls-results').innerHTML=`
+    <div class="grid-3" style="margin-bottom:16px;">
+      <div class="stat-card orange"><div class="stat-value">${Pmw.toFixed(1)} MW</div><div class="stat-label">New Load Added</div></div>
+      <div class="stat-card red"><div class="stat-value">${affected.filter(b=>b.new_risk>=0.7).length}</div><div class="stat-label">Critical Buses</div></div>
+      <div class="stat-card blue"><div class="stat-value">${(Pmw*Math.pow(1+gr,yrs)).toFixed(2)} MW</div><div class="stat-label">Load in ${yrs} Years</div></div>
+    </div>
+    <table>
+      <thead><tr><th>Bus</th><th>Base Risk</th><th>New Risk</th><th>Δ Change</th><th>Impact</th></tr></thead>
+      <tbody>${affected.sort((a,b)=>b.delta-a.delta).map(b=>`
+        <tr>
+          <td>${busDisplayName(b)}<span style="font-size:10px;color:var(--muted);"> ${b.bus_kv}kV</span></td>
+          <td>${(b.mean_risk_prob*100).toFixed(1)}%</td>
+          <td style="color:${riskColor(b.new_risk)};font-weight:700;">${(b.new_risk*100).toFixed(1)}%</td>
+          <td style="color:${b.delta>0.1?'var(--red)':b.delta>0.05?'var(--orange)':'var(--muted)'};">+${(b.delta*100).toFixed(1)}%</td>
+          <td><div class="bar-track" style="width:80px;display:inline-block;"><div class="bar-fill" style="width:${b.impact_factor*100}%;background:${riskColor(b.impact_factor)};"></div></div></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+
+  // Show map
+  const lsMapCard=document.getElementById('ls-map-card');
+  lsMapCard.style.display='block';
+  const affectedRisk=APP_DATA.bus_risk.map(orig=>{
+    const a=affected.find(x=>x.bus_id===orig.bus_id);
+    return a?{...orig,mean_risk_prob:a.new_risk}:orig;
+  });
+  renderMapInto(document.getElementById('ls-map-svg'),affectedRisk,{showLabels:true,showVals:true});
+
+  // Growth chart
+  document.getElementById('ls-growth-card').style.display='block';
+  drawLineChart(document.getElementById('ls-growth-chart'),{
+    labels:years.map(y=>'Year '+y),
+    datasets:[
+      {label:'Load (MW)',data:growthMW,color:'#58a6ff'},
+      {label:'System Hotspot Risk',data:systemRisk.map(v=>v*10),color:'#f85149',dash:true}
+    ]
+  });
+}
+
+function resetLoadSim(){
+  document.getElementById('ls-results').innerHTML='Run a simulation to see results here.';
+  document.getElementById('ls-map-card').style.display='none';
+  document.getElementById('ls-growth-card').style.display='none';
+}
+
+// ===================== PV PLANNER =====================
+function runPVPlanner(){
+  const pvBus=document.getElementById('pv-bus').value;
+  const cap=parseFloat(document.getElementById('pv-cap').value);
+  const inv=document.getElementById('pv-inv').value;
+  const pfMap={unity:1.0,absorb:0.95,inject:0.95};
+  const pf=pfMap[inv];
+
+  // Rank buses by suitability
+  const suitability=APP_DATA.bus_risk.filter(b=>b.bus_id!==1).map(b=>{
+    // Lower base risk = more suitable
+    // Lower loading = more headroom
+    // Voltage closer to nominal = better
+    const riskScore=1-b.mean_risk_prob;
+    const loadingScore=1-b.mean_loading/100;
+    const voltageScore=1-Math.abs(b.mean_voltage-1.0)*10;
+    const pvScore=(riskScore*0.5+loadingScore*0.3+voltageScore*0.2);
+    const maxSafeCap=Math.max(0.1,(1-b.mean_risk_prob)*b.bus_kv*0.08);
+    const withinLimit=cap<=maxSafeCap;
+    return {...b,suitability:pvScore,maxSafeCap,withinLimit,riskScore,loadingScore,voltageScore};
+  }).sort((a,b)=>b.suitability-a.suitability);
+
+  document.getElementById('pv-suitability').innerHTML=`
+    <table>
+      <thead><tr><th>Rank</th><th>Bus</th><th>Level</th><th>Suitability Score</th><th>Max Safe PV</th><th>Your Cap (${cap} MWp)</th><th>Hotspot Risk</th><th>Recommendation</th></tr></thead>
+      <tbody>${suitability.map((b,i)=>`
+        <tr>
+          <td><strong>#${i+1}</strong></td>
+          <td>${busDisplayName(b)}</td>
+          <td><span class="badge ${b.bus_kv===33?'badge-blue':'badge-purple'}">${b.bus_kv}kV</span></td>
+          <td>
+            <div class="bar-row" style="margin:0;">
+              <div class="bar-track" style="width:100px;"><div class="bar-fill" style="width:${b.suitability*100}%;background:${b.suitability>0.6?'#3fb950':b.suitability>0.4?'#d29922':'#f85149'};"></div></div>
+              <div class="bar-val">${(b.suitability*100).toFixed(0)}%</div>
+            </div>
+          </td>
+          <td><strong>${b.maxSafeCap.toFixed(2)} MWp</strong></td>
+          <td>${b.withinLimit?'<span class="badge badge-green">✓ OK</span>':'<span class="badge badge-red">✗ Exceeds</span>'}</td>
+          <td style="color:${riskColor(b.mean_risk_prob)};">${(b.mean_risk_prob*100).toFixed(1)}%</td>
+          <td>${i===0?'<span class="badge badge-green">⭐ Best Choice</span>':b.withinLimit?'<span class="badge badge-blue">Acceptable</span>':'<span class="badge badge-red">Not Recommended</span>'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+
+  // Show penetration charts
+  document.getElementById('pv-detail-section').style.display='grid';
+  // Penetration limit chart
+  const pvLevels=[0,10,20,30,40,50,60,70,80];
+  const topBus=suitability[0];
+  const riskByPen=pvLevels.map(p=>(topBus.mean_risk_prob+p*0.004)*100);
+  drawLineChart(document.getElementById('pv-limit-chart'),{
+    labels:pvLevels.map(p=>p+'%'),
+    datasets:[
+      {label:`${busDisplayName(topBus)} Risk`,data:riskByPen,color:'#f85149'},
+      {label:'Safe Threshold (50%)',data:pvLevels.map(()=>50),color:'#d29922',dash:true}
+    ]
+  });
+  // Voltage chart
+  const voltByPen=pvLevels.map(p=>(topBus.mean_voltage+p*0.0008)*100);
+  drawLineChart(document.getElementById('pv-voltage-chart'),{
+    labels:pvLevels.map(p=>p+'%'),
+    datasets:[
+      {label:'Voltage (×100 pu)',data:voltByPen,color:'#58a6ff'},
+      {label:'Overvoltage Limit',data:pvLevels.map(()=>105),color:'#f85149',dash:true},
+      {label:'Undervoltage Limit',data:pvLevels.map(()=>95),color:'#d29922',dash:true}
+    ]
+  });
+}
+
+// ===================== ANALYTICS =====================
+function renderAnalytics(){
+  // Seasonal chart
+  drawBarChart(document.getElementById('seasonal-chart'),{
+    labels:['Dry Season','Wet Season'],
+    datasets:[
+      {label:'Hotspot Rate (%)',data:[41.2,37.8],color:'#f85149'},
+      {label:'Voltage Violation (%)',data:[12.1,16.8],color:'#d29922'},
+      {label:'Thermal Overload (%)',data:[18.3,15.4],color:'#58a6ff'}
+    ]
+  });
+  // Time of day
+  const hours=['00','03','06','09','12','15','18','21'];
+  drawLineChart(document.getElementById('tod-chart'),{
+    labels:hours,
+    datasets:[
+      {label:'Hotspot Risk (%)',data:[25,20,28,45,38,35,72,85],color:'#f85149'},
+      {label:'Load Factor (%)',data:[45,40,48,78,75,74,95,100],color:'#58a6ff'}
+    ]
+  });
+  renderBusDive();
+  renderCorr();
+  renderPFChart();
+}
+
+function renderBusDive(){
+  const busId=parseInt(document.getElementById('a-bus-select')?.value||5);
+  const b=APP_DATA.bus_risk.find(x=>x.bus_id===busId);
+  if(!b)return;
+  const stats=document.getElementById('bus-dive-stats');
+  if(stats){
+    stats.innerHTML=`<div class="card-title">${busDisplayName(b)} — ${b.bus_kv}kV</div>
+    <div class="grid-2" style="gap:12px;">
+      <div class="stat-card ${b.mean_risk_prob>=0.7?'red':'orange'}"><div class="stat-value">${(b.mean_risk_prob*100).toFixed(1)}%</div><div class="stat-label">Mean Risk Prob</div></div>
+      <div class="stat-card blue"><div class="stat-value">${b.mean_voltage.toFixed(4)}</div><div class="stat-label">Mean Voltage (pu)</div></div>
+    </div>
+    <div style="margin-top:12px;font-size:13px;line-height:2;">
+      <div class="tooltip-row"><span>Hotspot Rate</span><span style="color:${riskColor(b.hotspot_rate)};">${(b.hotspot_rate*100).toFixed(1)}%</span></div>
+      <div class="tooltip-row"><span>Voltage Range</span><span>${b.min_voltage.toFixed(3)} – ${b.max_voltage.toFixed(3)} pu</span></div>
+      <div class="tooltip-row"><span>Max Line Loading</span><span style="color:${b.max_loading>100?'var(--red)':'var(--text)'};">${b.max_loading.toFixed(1)}%</span></div>
+      <div class="tooltip-row"><span>Voltage Violations</span><span>${(b.voltage_violation_rate*100).toFixed(1)}%</span></div>
+      <div class="tooltip-row"><span>Thermal Violations</span><span>${(b.thermal_violation_rate*100).toFixed(1)}%</span></div>
+      <div class="tooltip-row"><span>Mean Load</span><span>${b.mean_Pd.toFixed(3)} MW</span></div>
+      <div class="tooltip-row"><span>Mean PV Injection</span><span>${b.mean_pv_injection.toFixed(4)} MW</span></div>
+    </div>`;
+  }
+  drawBarChart(document.getElementById('bus-dive-chart'),{
+    labels:['Hotspot\nRate','Voltage\nViolation','Thermal\nOverload','Reverse\nFlow'],
+    datasets:[{label:'Rate (%)',data:[b.hotspot_rate*100,b.voltage_violation_rate*100,b.thermal_violation_rate*100,(b.hotspot_rate-(b.voltage_violation_rate+b.thermal_violation_rate))*100*0.5],color:'#58a6ff'}]
+  });
+}
+
+function renderCorr(){
+  const canvas=document.getElementById('corr-chart');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const vars=['Line Loading','V Deviation','Voltage','Pd Load','Load Factor','PV Pen','PV Irr','Hour'];
+  const corr=[[1,.82,.71,.65,.60,.15,.18,.22],[.82,1,.85,.52,.55,.20,.22,.18],[.71,.85,1,.48,.50,.25,.28,.16],[.65,.52,.48,1,.88,.12,.10,.30],[.60,.55,.50,.88,1,.10,.08,.35],[.15,.20,.25,.12,.10,1,.72,.42],[.18,.22,.28,.10,.08,.72,1,.45],[.22,.18,.16,.30,.35,.42,.45,1]];
+  const n=vars.length;
+  const W=canvas.width,H=canvas.height;
+  const cellW=(W-80)/n,cellH=(H-60)/n;
+  ctx.clearRect(0,0,W,H);
+  ctx.font='9px sans-serif';
+  ctx.textAlign='center';
+  for(let i=0;i<n;i++){
+    for(let j=0;j<n;j++){
+      const v=corr[i][j];
+      const intensity=Math.abs(v);
+      const r=v>0?Math.round(248*intensity):Math.round(63*intensity);
+      const g=v>0?Math.round(81*intensity):Math.round(185*intensity);
+      const b=v>0?Math.round(73*intensity):Math.round(80*intensity);
+      ctx.fillStyle=`rgba(${r},${g},${b},${intensity*0.85+0.1})`;
+      ctx.fillRect(40+j*cellW,10+i*cellH,cellW-1,cellH-1);
+      ctx.fillStyle='#e6edf3';
+      ctx.fillText(v.toFixed(2),40+j*cellW+cellW/2,10+i*cellH+cellH/2+3);
+    }
+  }
+  ctx.fillStyle='#8b949e';
+  vars.forEach((v,i)=>{
+    ctx.textAlign='right';
+    ctx.fillText(v,36,10+i*cellH+cellH/2+3);
+    ctx.textAlign='center';
+    ctx.save();ctx.translate(40+i*cellW+cellW/2,H-5);ctx.rotate(-Math.PI/4);ctx.fillText(v,0,0);ctx.restore();
+  });
+}
+
+function renderPFChart(){
+  const canvas=document.getElementById('pf-chart');
+  if(!canvas)return;
+  const pfs=[0.70,0.75,0.80,0.85,0.90,0.92,0.95,0.98,1.00];
+  const risks=[65,58,51,45,39,36,31,27,25];
+  const losses=[100,85,72,60,48,44,38,32,28];
+  drawLineChart(canvas,{
+    labels:pfs.map(p=>p.toFixed(2)),
+    datasets:[
+      {label:'Hotspot Risk (%)',data:risks,color:'#f85149'},
+      {label:'Relative Losses (%)',data:losses,color:'#d29922'}
+    ]
+  });
+}
+
+// ===================== SIMPLE CHART UTILITIES =====================
+function drawLineChart(canvas,{labels,datasets}){
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width||canvas.offsetWidth||500;
+  const H=canvas.height||200;
+  canvas.width=W;
+  ctx.clearRect(0,0,W,H);
+  const pad={l:40,r:20,t:20,b:40};
+  const cw=W-pad.l-pad.r,ch=H-pad.t-pad.b;
+  const allVals=datasets.flatMap(d=>d.data);
+  const mn=Math.min(...allVals)*0.95,mx=Math.max(...allVals)*1.05;
+  const yS=v=>pad.t+(mx-v)/(mx-mn)*ch;
+  const xS=i=>pad.l+i/(labels.length-1)*cw;
+  // Grid
+  for(let i=0;i<=4;i++){
+    const v=mn+(mx-mn)*i/4;
+    const y=yS(v);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cw,y);
+    ctx.strokeStyle='rgba(48,54,61,.6)';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#8b949e';ctx.font='9px sans-serif';ctx.textAlign='right';
+    ctx.fillText(v.toFixed(1),pad.l-4,y+3);
+  }
+  // X labels
+  labels.forEach((l,i)=>{
+    ctx.fillStyle='#8b949e';ctx.font='9px sans-serif';ctx.textAlign='center';
+    ctx.fillText(l,xS(i),H-6);
+  });
+  // Lines
+  datasets.forEach(ds=>{
+    ctx.beginPath();
+    ds.data.forEach((v,i)=>{i===0?ctx.moveTo(xS(i),yS(v)):ctx.lineTo(xS(i),yS(v));});
+    if(ds.dash)ctx.setLineDash([5,3]);else ctx.setLineDash([]);
+    ctx.strokeStyle=ds.color;ctx.lineWidth=2;ctx.stroke();
+    ctx.setLineDash([]);
+    // Fill
+    if(!ds.dash){
+      ctx.lineTo(xS(ds.data.length-1),pad.t+ch);ctx.lineTo(xS(0),pad.t+ch);ctx.closePath();
+      ctx.fillStyle=ds.color+'22';ctx.fill();
+    }
+    // Dots
+    ds.data.forEach((v,i)=>{
+      ctx.beginPath();ctx.arc(xS(i),yS(v),3,0,Math.PI*2);
+      ctx.fillStyle=ds.color;ctx.fill();
+    });
+    // Legend
+  });
+  // Legend
+  let lx=pad.l;
+  datasets.forEach(ds=>{
+    ctx.fillStyle=ds.color;ctx.fillRect(lx,4,10,6);
+    ctx.fillStyle='#8b949e';ctx.font='9px sans-serif';ctx.textAlign='left';
+    ctx.fillText(ds.label,lx+13,11);
+    lx+=ctx.measureText(ds.label).width+30;
+  });
+}
+
+function drawBarChart(canvas,{labels,datasets}){
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width||500,H=canvas.height||220;
+  canvas.width=W;
+  ctx.clearRect(0,0,W,H);
+  const pad={l:40,r:20,t:30,b:40};
+  const cw=W-pad.l-pad.r,ch=H-pad.t-pad.b;
+  const n=labels.length;
+  const allVals=datasets.flatMap(d=>d.data);
+  const mx=Math.max(...allVals)*1.1;
+  const groupW=cw/n;
+  const barW=groupW*0.6/datasets.length;
+  for(let i=0;i<=4;i++){
+    const v=mx*i/4;
+    const y=pad.t+ch*(1-i/4);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cw,y);
+    ctx.strokeStyle='rgba(48,54,61,.6)';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#8b949e';ctx.font='9px sans-serif';ctx.textAlign='right';
+    ctx.fillText(v.toFixed(0),pad.l-3,y+3);
+  }
+  labels.forEach((l,i)=>{
+    const cx=pad.l+i*groupW+groupW/2;
+    ctx.fillStyle='#8b949e';ctx.font='9px sans-serif';ctx.textAlign='center';
+    ctx.fillText(l.replace('\n',' '),cx,H-5);
+    datasets.forEach((ds,di)=>{
+      const x=pad.l+i*groupW+(groupW-barW*datasets.length)/2+di*barW;
+      const bh=ds.data[i]/mx*ch;
+      ctx.fillStyle=ds.color+'cc';
+      ctx.fillRect(x,pad.t+ch-bh,barW-2,bh);
+    });
+  });
+  let lx=pad.l;
+  datasets.forEach(ds=>{
+    ctx.fillStyle=ds.color;ctx.fillRect(lx,8,10,6);
+    ctx.fillStyle='#8b949e';ctx.font='9px sans-serif';ctx.textAlign='left';
+    ctx.fillText(ds.label,lx+13,15);
+    lx+=ctx.measureText(ds.label).width+30;
+  });
+}
+
+// ===================== ALERTS =====================
+const ALERTS_DATA=[
+  {type:'critical',icon:'🔴',bus:'Odumase_Node',title:'Critical Hotspot — Bus 5',msg:'Odumase Node has 97.4% historical hotspot rate. Thermal overload is the primary cause. Immediate line capacity review required.',time:'Just now'},
+  {type:'critical',icon:'🔴',bus:'Abesim_Junction',title:'Critical Risk — Bus 2',msg:'Abesim Junction shows 67.8% hotspot probability. Combined thermal and load stress. Consider load balancing.',time:'2 min ago'},
+  {type:'critical',icon:'🔴',bus:'Sunyani_Substation',title:'Substation Overload Risk',msg:'Bus 1 (Sunyani Substation) line loading averaging 98.9%. Maximum recorded: 177.7%. Capacity upgrade recommended.',time:'5 min ago'},
+  {type:'critical',icon:'🔴',bus:'Nkoranza_Road',title:'Thermal Violation — Bus 4',msg:'Nkoranza Road has 44.6% thermal violation rate. Conductor rating at risk during peak hours.',time:'8 min ago'},
+  {type:'warning',icon:'🟠',bus:'Sunyani_West_Terminal',title:'Undervoltage Warning — Bus 8',msg:'Sunyani West Terminal voltage drops to 0.935 pu under peak load conditions. Below ECG minimum threshold.',time:'10 min ago'},
+  {type:'warning',icon:'🟠',bus:'Residential_B_11kV',title:'Voltage Instability — Bus 12',msg:'Residential B voltage ranges 0.914–1.096 pu. Large swing indicates PV-induced voltage rise during day.',time:'12 min ago'},
+  {type:'warning',icon:'🟠',bus:'Sunyani_Market_11kV',title:'High Voltage Violation Rate — Bus 10',msg:'Market 11kV bus has 36.7% voltage violation rate. Highest on 11kV network. Voltage regulator needed.',time:'15 min ago'},
+  {type:'warning',icon:'🟠',bus:'Municipal_Hospital_11kV',title:'Hospital Bus Undervoltage',msg:'Municipal Hospital 11kV (Bus 9) shows 22.2% undervoltage events. Critical load — priority monitoring.',time:'20 min ago'},
+  {type:'warning',icon:'🟠',bus:'Agric_Station_11kV',title:'End-of-Feeder Voltage Drop',msg:'Bus 13 (Agric Station) at 0.914 pu minimum. End-of-feeder position amplifies voltage drops.',time:'22 min ago'},
+  {type:'info',icon:'🔵',bus:'ALL',title:'Dry Season Transition Alert',msg:'Dry season conditions expected to increase solar irradiance by ~20%. PV penetration risk will rise on 11kV buses.',time:'1 hr ago'},
+  {type:'info',icon:'🔵',bus:'ALL',title:'Evening Peak Load Window',msg:'System entering evening peak (18:00–21:00). Historical hotspot rate increases to 72–85% during this period.',time:'2 hr ago'},
+  {type:'info',icon:'🔵',bus:'Cocoa_Research_Branch',title:'PV Integration Opportunity',msg:'Bus 7 (Cocoa Research) shows 0% hotspot rate. Highest suitability for new solar PV connection.',time:'3 hr ago'},
+  {type:'ok',icon:'🟢',bus:'Awuah_Junction',title:'Bus 6 — All Clear',msg:'Awuah Junction maintains normal operating status. 0% hotspot rate. Safe zone confirmed.',time:'1 hr ago'},
+  {type:'ok',icon:'🟢',bus:'Cocoa_Research_Branch',title:'Bus 7 — Normal',msg:'Cocoa Research Branch operating normally. Recommended PV integration candidate.',time:'1 hr ago'},
+  {type:'ok',icon:'🟢',bus:'Fiapre_Feeder',title:'Bus 3 — Low Risk',msg:'Fiapre Feeder at 5.5% hotspot rate. Good voltage profile. Suitable for load expansion.',time:'2 hr ago'},
+  {type:'ok',icon:'🟢',bus:'ALL',title:'Model Validation Complete',msg:'Random Forest model achieved 99.3% accuracy (AUC=0.9998) on 26,000 test records. Predictions reliable.',time:'3 hr ago'},
+];
+
+let alertFilter='all';
+function filterAlerts(type){alertFilter=type;renderAlerts();}
+function renderAlerts(){
+  const el=document.getElementById('alert-list');if(!el)return;
+  const filtered=alertFilter==='all'?ALERTS_DATA:ALERTS_DATA.filter(a=>a.type===alertFilter);
+  const typeMap={critical:'alert-critical',warning:'alert-warning',info:'alert-info',ok:'alert-ok'};
+  el.innerHTML=filtered.map(a=>`
+    <div class="alert ${typeMap[a.type]}" style="margin-bottom:8px;">
+      <div class="alert-icon">${a.icon}</div>
+      <div style="flex:1;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;">
+          <strong style="font-size:13px;">${a.title}</strong>
+          <span style="font-size:10px;color:var(--muted);">${a.time}</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">${a.msg}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ===================== REPORT =====================
+function renderReport(){
+  const el=document.getElementById('report-content');
+  if(!el)return;
+  el.innerHTML=`
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:8px;">A Machine Learning Framework for Predicting Grid Integration Hotspots for Renewable Energy</h2>
+    <h3 style="font-size:14px;color:var(--muted);margin-bottom:20px;font-weight:400;">Case Study: Sunyani Feeder, Bono Region, Ghana</h3>
+    <hr style="border-color:var(--border);margin:16px 0;">
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">1. Introduction & Motivation</h3>
+    <p>Ghana's distribution network, operated by the Electricity Company of Ghana (ECG), faces increasing pressure from renewable energy integration — particularly rooftop and utility-scale solar PV deployments in peri-urban areas like Sunyani (Bono Region). Without predictive tools, distribution planners cannot anticipate where grid integration will cause voltage violations, thermal overloads, or reverse power flows. This study develops and validates a machine learning framework using a simulated Sunyani feeder.</p>
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">2. Network Model</h3>
+    <p>The simulation uses the IEEE 13-bus distribution test feeder as structural backbone, reparameterized with Sunyani-representative values. The network operates at two voltage levels: 33kV sub-transmission (Buses 1–8, GRIDCo/ECG infrastructure) and 11kV distribution (Buses 9–13, typical ECG municipal feeders). Base capacity is 10 MVA. All 13 line segments use ACSR conductors with parameters consistent with ECG technical standards. A 33/11kV transformer connects the two voltage levels at Bus 8–9.</p>
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">3. Dataset Generation</h3>
+    <p>A custom Newton-Raphson power flow engine was implemented in Python (NumPy/SciPy) to simulate 10,000 scenarios. Each scenario randomises: season (dry/wet following Ghana's bimodal rainfall pattern), hour of day (0–24h), cloud cover factor (Beta distribution), load factor (±20% around ECG-typical base loads), PV penetration (0–80%), PV bus locations (1–4 buses), and inverter power factor (0.92–1.0). Solar irradiance profiles follow NASA POWER data for Sunyani (7.34°N, 2.33°W), with peak GHI ~850 W/m² dry season and ~680 W/m² wet season. This generated <strong>130,000 records</strong> (13 buses × 10,000 scenarios). Convergence rate: 100% (zero failed power flows).</p>
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">4. Hotspot Definition</h3>
+    <p>A bus is labelled a hotspot (binary target = 1) if any of the following occur: voltage violation (V &lt; 0.95 pu or V &gt; 1.05 pu per ECG regulation); thermal overload (line loading &gt; 80% of rated capacity); or reverse power flow (&lt; −0.10 MW on upstream lines). The overall hotspot rate in the dataset is 39.31%.</p>
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">5. Machine Learning Framework</h3>
+    <p>Three classifiers were trained on 29 engineered features (raw power flow outputs + temporal encodings, PV-load ratio, and interaction terms). The dataset was split 80/20 train/test with stratification. The <strong>Random Forest Classifier</strong> (300 trees, max depth 15) achieved the highest performance: Accuracy 99.3%, F1-Score 99.1%, AUC-ROC <strong>0.9998</strong>, Precision 99.7%, Recall 98.5%. Gradient Boosting performed comparably (AUC 0.9997). Logistic Regression underperformed (AUC 0.927), confirming the non-linear nature of grid hotspot formation.</p>
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">6. Key Findings</h3>
+    <p>The most important predictive features were: maximum line loading percentage (21.6% importance), total line losses (13.6%), voltage deviation magnitude (10.5%), voltage magnitude (9.3%), and voltage angle (6.5%). Notably, power-system-derived features dominate over meteorological or temporal features, suggesting that real-time power flow monitoring is the single most valuable input for hotspot prediction.</p>
+    <p>Bus 5 (Odumase Node) emerged as the most chronic hotspot (97.4% rate), caused primarily by its topological position at the intersection of two heavily loaded 33kV feeders. Buses 6 (Awuah Junction) and 7 (Cocoa Research Branch) showed effectively 0% hotspot rates, making them the most suitable candidates for new solar PV integration.</p>
+    <p>On the 11kV distribution network, voltage violation (undervoltage) dominates over thermal overload as the primary hotspot mechanism, a finding consistent with end-of-feeder behavior in ECG distribution networks. Reverse power flow due to PV injection accounts for 22.9% of all hotspot events.</p>
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">7. Recommendations for ECG / Distribution Planners</h3>
+    <p>(1) Prioritise voltage regulator or capacitor bank installation at Buses 10 and 12 (Sunyani Market and Residential B 11kV), which show voltage violation rates of 36.7% and 41.9% respectively. (2) Conduct formal capacity upgrade study for the Sunyani Substation feeder (Bus 1–2), which operates at 98.9% average loading. (3) Mandate smart inverter deployment with volt-var control for any PV installation exceeding 30% penetration on 11kV buses. (4) Prioritise Bus 6 (Awuah Junction) and Bus 7 (Cocoa Research Branch) for new PV connections — both show near-zero hotspot risk. (5) Implement demand response programmes targeting the 18:00–21:00 evening peak window, when system hotspot probability reaches 72–85%.</p>
+
+    <h3 style="color:var(--accent);margin:16px 0 8px;">8. Limitations & Future Work</h3>
+    <p>This study uses a simulated dataset calibrated to Sunyani parameters; validation against real ECG SCADA data is strongly recommended. Future work should incorporate three-phase unbalanced power flow (the IEEE 13-bus is inherently unbalanced), dynamic load models, battery energy storage scenarios, and actual rooftop PV capacity data from the Bono Region Energy Commission office.</p>
+
+    <hr style="border-color:var(--border);margin:20px 0;">
+    <p style="font-size:11px;color:var(--muted);">Generated by Sunyani Grid Hotspot Predictor · ML Framework · IEEE 13-Bus Simulation · 10,000 Scenarios · Random Forest (AUC=0.9998)</p>`;
+}
+
+function copyReport(){
+  const el=document.getElementById('report-content');
+  navigator.clipboard.writeText(el.innerText).then(()=>alert('Report copied to clipboard!'));
+}
+
+// ===================== INIT =====================
+window.addEventListener('load',()=>{
+  renderBusRiskBars();
+  renderFeatureImportanceBars();
+  renderCauseChart();
+  renderVoltageProfile();
+  renderBusDetailTable();
+  updateIrrDisplay();
+  renderAlerts();
+  renderBusDive();
+  setTimeout(renderMap, 100);
+});
+
+// Live clock in status
+setInterval(()=>{
+  const el=document.querySelector('.nav-status');
+  if(el){const now=new Date();el.textContent='● LIVE '+now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});}
+},10000);
+</script>
+</body>
+</html>
